@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B115 • Cổng Kỹ Thuật Từ Xa (FarmWater IoT)</title>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #0284c7;
+      --blue-dark: #0369a1;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --navy: #0f4c81;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* ===== LOGIN GATE ===== */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+    .login-badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: var(--blue-dark);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 10px;
+    }
+    .login-card h1 { font-size: 20px; color: var(--navy); margin-bottom: 4px; }
+    .login-card p.sub { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .field input:focus { border-color: var(--blue); }
+    .row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s, transform .05s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-full { width: 100%; padding: 12px; font-size: 14px; }
+    .login-err {
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--red);
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: none;
+    }
+
+    /* ===== DASHBOARD ===== */
+    #appView { display: none; }
+    header {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand h2 { font-size: 17px; color: var(--navy); }
+    .brand small { font-size: 12px; color: var(--muted); }
+    .status-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 99px;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .pill.ok { background: #dcfce7; color: #15803d; }
+    .pill.err { background: #fee2e2; color: #b91c1c; }
+    .pill.warn { background: #fef3c7; color: #b45309; }
+
+    main { max-width: 1220px; margin: 16px auto; padding: 0 16px 40px; }
+
+    .banner {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .banner.safe { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .banner.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .banner.danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
+    .kpi-val { font-size: 28px; font-weight: 800; margin: 4px 0 2px; color: var(--text); }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 900px) { .grid-main { grid-template-columns: 1fr; } }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 14px; font-weight: 800; color: var(--navy); }
+    canvas#chartCanvas {
+      width: 100%;
+      height: 230px;
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      display: block;
+    }
+
+    .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .thresh-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+    .console-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      border-radius: 10px;
+      padding: 12px;
+      height: 210px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .log-rx { color: #38bdf8; }
+    .log-tx { color: #4ade80; }
+    .log-sys { color: #fbbf24; }
+    .log-err { color: #f87171; }
+  </style>
+</head>
+<body>
+
+  <!-- ================= 1. ĐĂNG NHẬP KỸ THUẬT VIÊN ================= -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <span class="login-badge">DÀNH RIÊNG CHO NHÂN VIÊN KỸ THUẬT</span>
+      <h1>Cổng Giám Sát &amp; Chẩn Đoán Từ Xa</h1>
+      <p class="sub">Kết nối trực tiếp EMQX Cloud (WSS TLS 8084) — Không cần đụng vào điện thoại nông dân hay bật Laptop SQL.</p>
+
+      <div class="row2">
+        <div class="field">
+          <label>EMQX Cloud Host</label>
+          <input id="inHost" type="text" value="w1ee1009.ala.asia-southeast1.emqxsl.com" />
+        </div>
+        <div class="field">
+          <label>Cổng WSS</label>
+          <input id="inPort" type="number" value="8084" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label>Tài khoản kỹ thuật (Username)</label>
+          <input id="inUser" type="text" value="ZenusX" />
+        </div>
+        <div class="field">
+          <label>Mã trạm (Node)</label>
+          <input id="inNode" type="number" value="1" min="1" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Mật khẩu Cloud MQTT (Password)</label>
+        <input id="inPass" type="password" placeholder="Nhập mật khẩu tài khoản ZenusX..." />
+      </div>
+
+      <button id="btnConnect" class="btn btn-primary btn-full">KẾT NỐI TỚI TRANG TRẠI (WSS TLS)</button>
+      <div id="loginErr" class="login-err"></div>
+    </div>
+  </div>
+
+  <!-- ================= 2. BẢNG ĐIỀU KHIỂN KỸ THUẬT ================= -->
+  <div id="appView">
+    <header>
+      <div class="brand">
+        <h2>B115 • Cổng Kỹ Thuật Từ Xa (FarmWater IoT)</h2>
+        <small id="hdrBrokerInfo">wss://w1ee1009.ala.asia-southeast1.emqxsl.com:8084/mqtt</small>
+      </div>
+      <div class="status-group">
+        <span id="pillBroker" class="pill warn">● Đang nối Cloud...</span>
+        <span id="pillGateway" class="pill err">Gateway ESP8266: CHỜ TÍN HIỆU</span>
+        <span id="pillMsg" class="pill">Gói #0</span>
+        <button id="btnLogout" class="btn btn-outline">Ngắt kết nối</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="healthBanner" class="banner warn">
+        ⏳ Đã kết nối Cloud MQTT — Đang chờ gói tin đầu tiên từ Gateway ESP8266...
+      </div>
+
+      <!-- 6 THẺ THÔNG SỐ KỸ THUẬT -->
+      <section class="grid-kpi">
+        <div class="card">
+          <div class="kpi-label">Độ ẩm đất (GPIO 4)</div>
+          <div id="vSoil" class="kpi-val" style="color:var(--blue)">--%</div>
+          <div id="sSoil" class="kpi-sub">Chưa có dữ liệu</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">Độ mặn TDS (GPIO 5)</div>
+          <div id="vTds" class="kpi-val">--‰</div>
+          <div id="sTds" class="kpi-sub">0 ppm • Ngưỡng khóa: 1000 ppm</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">Lưu lượng YF-S201 (GPIO 21)</div>
+          <div id="vFlow" class="kpi-val" style="color:var(--amber)">0.0 L/p</div>
+          <div id="sFlow" class="kpi-sub">Cờ chạy khô: Bình thường</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">Pin 3S 18650 (GPIO 7)</div>
+          <div id="vBatt" class="kpi-val">-- V</div>
+          <div id="sBatt" class="kpi-sub">Cảnh báo yếu &lt; 9.9V</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">Sóng LoRa 433 MHz</div>
+          <div id="vRssi" class="kpi-val">-- dBm</div>
+          <div id="sRssi" class="kpi-sub">SNR: -- dB</div>
+        </div>
+
+        <div class="card">
+          <div class="kpi-label">Trạng thái Chấp hành</div>
+          <div id="vActuator" class="kpi-val" style="font-size:20px; padding-top:6px;">BƠM: TẮT • VAN: ĐÓNG</div>
+          <div id="sActuator" class="kpi-sub">Chế độ: Chờ cập nhật</div>
+        </div>
+      </section>
+
+      <!-- BIỂU ĐỒ + ĐIỀU KHIỂN CHẨN ĐOÁN -->
+      <section class="grid-main">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">BIỂU ĐỒ GIÁM SÁT PHIÊN LÀM VIỆC (REAL-TIME)</span>
+            <span style="font-size:12px; color:var(--muted);">
+              <b style="color:#0284c7;">━ Ẩm đất (%)</b> &nbsp;
+              <b style="color:#d97706;">┅ Lưu lượng (L/p)</b> &nbsp;
+              <b style="color:#dc2626;">━ Độ mặn (‰×20)</b>
+            </span>
+          </div>
+          <canvas id="chartCanvas" width="760" height="230"></canvas>
+          <div style="margin-top:8px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between;">
+            <span id="txtLastUpdate">Cập nhật cuối: --:--:--</span>
+            <span id="txtSampleCount">Số mẫu phiên này: 0</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">CHẨN ĐOÁN &amp; HỖ TRỢ TỪ XA</span>
+          </div>
+
+          <div class="ctrl-grid">
+            <button class="btn btn-green" onclick="sendCmd(1, 1, 1, 0)">▶ Bật Bơm + Mở Van</button>
+            <button class="btn btn-red" onclick="sendCmd(1, 0, 0, 0)">■ Ngắt Khẩn Cấp</button>
+            <button class="btn btn-outline" onclick="togglePumpOnly()">Test riêng Máy Bơm</button>
+            <button class="btn btn-outline" onclick="toggleValveOnly()">Test riêng Van Điện</button>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <button id="btnToggleAuto" class="btn btn-primary btn-full" onclick="toggleAutoMode()">Chuyển chế độ: TỰ ĐỘNG</button>
+          </div>
+
+          <div class="divider"></div>
+          <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:8px;">Cập nhật ngưỡng bảo vệ từ xa cho Node:</div>
+          <div class="thresh-row">
+            <div class="field" style="margin-bottom:0;">
+              <label>Ẩm bắt đầu tưới (%)</label>
+              <input id="cfgSoilMin" type="number" value="35" min="10" max="90" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Khóa mặn (ppm)</label>
+              <input id="cfgTdsMax" type="number" value="1000" min="200" max="5000" />
+            </div>
+          </div>
+          <button class="btn btn-outline btn-full" onclick="applyThresholds()">Gửi ngưỡng xuống Node ESP32-S3</button>
+        </div>
+      </section>
+
+      <!-- CONSOLE GÓI TIN JSON TRỰC TIẾP + XUẤT CSV -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">CONSOLE GÓI TIN KỸ THUẬT (LIVE JSON PACKETS)</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-primary" onclick="exportSessionCsv()">⬇ Xuất Excel phiên đo (.csv)</button>
+            <button class="btn btn-outline" onclick="clearConsole()">Xóa Console</button>
+          </div>
+        </div>
+        <div id="consoleBox" class="console-box"></div>
+      </section>
+    </main>
+  </div>
+
+<script>
+  let client = null;
+  let cfg = { host: '', port: 8084, user: '', pass: '', nodeId: 1 };
+  let state = { pump: 0, valve: 0, auto: 0, gwOnline: false };
+  let sessionRows = []; // Lưu các mẫu nhận được trong phiên để vẽ biểu đồ & xuất CSV
+
+  const $ = (id) => document.getElementById(id);
+
+  function nowStr() {
+    return new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  }
+
+  function appendConsole(cls, text) {
+    const box = $('consoleBox');
+    const div = document.createElement('div');
+    div.className = cls;
+    div.textContent = `[${nowStr()}] ${text}`;
+    box.appendChild(div);
+    while (box.children.length > 200) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function clearConsole() {
+    $('consoleBox').innerHTML = '';
+  }
+
+  function showLoginError(msg) {
+    const el = $('loginErr');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function connectCloud() {
+    const host = $('inHost').value.trim();
+    const port = Number($('inPort').value) || 8084;
+    const user = $('inUser').value.trim();
+    const pass = $('inPass').value;
+    const nodeId = Math.max(1, Number($('inNode').value) || 1);
+
+    if (!host || !user || !pass) {
+      showLoginError('Vui lòng nhập đầy đủ Host, Username và Password!');
+      return;
+    }
+
+    $('loginErr').style.display = 'none';
+    $('btnConnect').disabled = true;
+    $('btnConnect').textContent = 'Đang kết nối tới EMQX Cloud...';
+
+    cfg = { host, port, user, pass, nodeId };
+    const wsUrl = `wss://${host}:${port}/mqtt`;
+
+    try {
+      if (client) { client.end(true); client = null; }
+      client = mqtt.connect(wsUrl, {
+        clientId: 'FarmTechWeb_' + Math.floor(Math.random() * 100000),
+        username: user,
+        password: pass,
+        clean: true,
+        connectTimeout: 8000,
+        reconnectPeriod: 4000,
+      });
+
+      let openedApp = false;
+      const topicTelemetry = `farm/node${nodeId}/telemetry`;
+      const topicStatus    = 'farm/gateway/status';
+
+      client.on('connect', () => {
+        if (!openedApp) {
+          openedApp = true;
+          $('loginView').style.display = 'none';
+          $('appView').style.display = 'block';
+          $('hdrBrokerInfo').textContent = `${wsUrl} • User: ${user} • Node #${nodeId}`;
+        }
+        $('pillBroker').className = 'pill ok';
+        $('pillBroker').textContent = '● Cloud WSS: Đã kết nối';
+        client.subscribe([topicTelemetry, topicStatus], { qos: 0 });
+        appendConsole('log-sys', `CONNECTED ${wsUrl} -> Subscribed ${topicTelemetry}, ${topicStatus}`);
+      });
+
+      client.on('error', (err) => {
+        appendConsole('log-err', `MQTT ERROR: ${err.message}`);
+        if (!openedApp) {
+          showLoginError('Không kết nối được: kiểm tra lại mật khẩu ZenusX hoặc mạng Internet! (' + err.message + ')');
+          $('btnConnect').disabled = false;
+          $('btnConnect').textContent = 'KẾT NỐI TỚI TRANG TRẠI (WSS TLS)';
+          if (client) { client.end(true); client = null; }
+        }
+      });
+
+      client.on('close', () => {
+        $('pillBroker').className = 'pill warn';
+        $('pillBroker').textContent = '● Mất kết nối — Đang nối lại...';
+      });
+
+      client.on('message', (topic, payload) => {
+        const raw = payload.toString('utf8').trim();
+        if (topic === topicStatus) {
+          const online = raw.toLowerCase() === 'online';
+          state.gwOnline = online;
+          $('pillGateway').className = online ? 'pill ok' : 'pill err';
+          $('pillGateway').textContent = online ? 'Gateway ESP8266: ONLINE' : 'Gateway ESP8266: OFFLINE';
+          appendConsole('log-sys', `LWT [${topic}] -> ${raw.toUpperCase()}`);
+          if (!online) {
+            setBanner('danger', '⚠ Gateway ESP8266 vừa mất kết nối (OFFLINE) — Kiểm tra nguồn USB 5V hoặc Wi-Fi nhà vườn!');
+          }
+          return;
+        }
+
+        if (topic === topicTelemetry) {
+          appendConsole('log-rx', `RX [${topic}] ${raw}`);
+          try {
+            handleTelemetry(JSON.parse(raw));
+          } catch (e) {
+            appendConsole('log-err', 'Lỗi parse JSON: ' + e.message);
+          }
+        }
+      });
+    } catch (e) {
+      showLoginError('Lỗi khởi tạo kết nối: ' + e.message);
+      $('btnConnect').disabled = false;
+      $('btnConnect').textContent = 'KẾT NỐI TỚI TRANG TRẠI (WSS TLS)';
+    }
+  }
+
+  function setBanner(type, text) {
+    const el = $('healthBanner');
+    el.className = 'banner ' + type;
+    el.textContent = text;
+  }
+
+  function handleTelemetry(d) {
+    const soil = Number(d.soil_pct ?? 0);
+    const tds = Number(d.tds_ppm ?? 0);
+    const ppt = (tds / 1000).toFixed(2);
+    const flow = Number(d.flow_lpm ?? 0);
+    const batt = Number(d.batt_v ?? 0);
+    const rssi = Number(d.rssi ?? 0);
+    const snr = Number(d.snr ?? 0);
+    const msg = Number(d.msg ?? 0);
+
+    state.pump = d.pump ? 1 : 0;
+    state.valve = d.valve ? 1 : 0;
+    state.auto = (d.auto || d.auto_mode) ? 1 : 0;
+    state.gwOnline = true;
+
+    const tdsLimit = Number($('cfgTdsMax').value) || 1000;
+    const highSalinity = Boolean(d.high_salinity) || tds >= tdsLimit;
+    const dryRun = Boolean(d.dry_run);
+    const lowBatt = Boolean(d.low_batt) || (batt > 1 && batt < 9.9);
+
+    $('pillGateway').className = 'pill ok';
+    $('pillGateway').textContent = 'Gateway ESP8266: ONLINE';
+    $('pillMsg').textContent = `Gói #${msg}`;
+
+    // KPI 1: Độ ẩm đất
+    $('vSoil').textContent = `${soil}%`;
+    $('sSoil').textContent = soil < (Number($('cfgSoilMin').value) || 35) ? 'Đất đang khô (dưới ngưỡng)' : 'Độ ẩm đạt chuẩn';
+
+    // KPI 2: Độ mặn
+    $('vTds').textContent = `${ppt}‰`;
+    $('vTds').style.color = highSalinity ? 'var(--red)' : (tds >= 500 ? 'var(--amber)' : 'var(--green)');
+    $('sTds').textContent = `${tds} ppm • ${highSalinity ? 'NHIỄM MẶN (KHÓA BƠM)' : 'Nước ngọt an toàn'}`;
+
+    // KPI 3: Lưu lượng
+    $('vFlow').textContent = `${flow.toFixed(1)} L/p`;
+    $('sFlow').textContent = dryRun ? '🚨 CẢNH BÁO BƠM CHẠY KHÔ!' : 'Cờ chạy khô: Bình thường';
+
+    // KPI 4: Pin 3S
+    const battPct = batt > 1 ? Math.max(0, Math.min(100, Math.round(((batt - 9.6) / (12.6 - 9.6)) * 100))) : 0;
+    $('vBatt').textContent = `${batt.toFixed(2)} V`;
+    $('vBatt').style.color = lowBatt ? 'var(--red)' : 'var(--text)';
+    $('sBatt').textContent = batt > 1 ? `Ước lượng ~${battPct}% ${lowBatt ? '(CẦN SẠC PIN!)' : '(Ổn định)'}` : 'Chưa đo được áp pin';
+
+    // KPI 5: LoRa RSSI / SNR
+    $('vRssi').textContent = rssi !== 0 ? `${rssi} dBm` : '-- dBm';
+    let loraQuality = 'Chưa rõ';
+    if (rssi !== 0) {
+      if (rssi > -85) loraQuality = 'Sóng rất mạnh';
+      else if (rssi > -105) loraQuality = 'Sóng ổn định';
+      else loraQuality = 'Sóng yếu — kiểm tra anten!';
+    }
+    $('sRssi').textContent = `SNR: ${snr.toFixed(1)} dB • ${loraQuality}`;
+
+    // KPI 6: Chấp hành
+    $('vActuator').textContent = `BƠM: ${state.pump ? 'BẬT' : 'TẮT'} • VAN: ${state.valve ? 'MỞ' : 'ĐÓNG'}`;
+    $('vActuator').style.color = state.pump ? 'var(--green)' : 'var(--text)';
+    $('sActuator').textContent = `Chế độ: ${state.auto ? 'TỰ ĐỘNG' : 'ĐIỀU KHIỂN TAY'}`;
+    $('btnToggleAuto').textContent = state.auto ? 'Đang ở chế độ TỰ ĐỘNG (Bấm để tắt)' : 'Đang ở chế độ TAY (Bấm bật TỰ ĐỘNG)';
+
+    // Banner chẩn đoán kỹ thuật
+    if (highSalinity) {
+      setBanner('danger', `🚨 CẢNH BÁO NƯỚC MẶN (${ppt}‰ = ${tds} ppm) — Node ESP32-S3 đã tự động khóa máy bơm!`);
+    } else if (dryRun) {
+      setBanner('danger', '🚨 CẢNH BÁO BƠM CHẠY KHÔ — Không có nước qua YF-S201, kiểm tra nguồn nước / đường ống ngoài vườn!');
+    } else if (lowBatt) {
+      setBanner('warn', `🔋 PIN 3S NGOÀI VƯỜN YẾU (${batt.toFixed(2)}V < 9.9V) — Lên lịch sạc/thay pin 12.6V cho Node!`);
+    } else if (rssi !== 0 && rssi <= -105) {
+      setBanner('warn', `📡 SÓNG LORA YẾU (${rssi} dBm, SNR ${snr.toFixed(1)} dB) — Kiểm tra anten 433 MHz hoặc vị trí đặt Gateway!`);
+    } else {
+      setBanner('safe', `✔ HỆ THỐNG KHỎE — LoRa ${rssi} dBm • Pin ${batt.toFixed(2)}V • Nước ngọt ${ppt}‰ • Ẩm đất ${soil}%`);
+    }
+
+    // Lưu mẫu vào bộ nhớ phiên
+    sessionRows.push({
+      time: new Date().toISOString(),
+      soil, tds, ppt, flow, batt, pump: state.pump, valve: state.valve, auto: state.auto, rssi, snr
+    });
+    if (sessionRows.length > 1000) sessionRows.shift();
+
+    $('txtLastUpdate').textContent = `Cập nhật cuối: ${nowStr()}`;
+    $('txtSampleCount').textContent = `Số mẫu phiên này: ${sessionRows.length}`;
+    drawChart();
+  }
+
+  function sendCmd(cmdType, pump, valve, autoMode) {
+    if (!client || !client.connected) {
+      alert('Chưa kết nối tới Cloud MQTT!');
+      return;
+    }
+    const payloadObj = {
+      node_id: cfg.nodeId,
+      cmd: cmdType,
+      pump: pump,
+      valve: valve,
+      auto: autoMode,
+      soil_min: Number($('cfgSoilMin').value) || 35,
+      tds_max: Number($('cfgTdsMax').value) || 1000,
+      source: 'tech_web_vercel',
+    };
+    const topic = `farm/node${cfg.nodeId}/command`;
+    const str = JSON.stringify(payloadObj);
+    client.publish(topic, str, { qos: 1 });
+    appendConsole('log-tx', `TX [${topic}] ${str}`);
+  }
+
+  function togglePumpOnly() {
+    const nextPump = state.pump ? 0 : 1;
+    if (nextPump === 1 && !state.valve) {
+      if (!confirm('Van điện đang ĐÓNG! Bật riêng máy bơm có thể gây nén áp đường ống. Tiếp tục?')) return;
+    }
+    sendCmd(1, nextPump, state.valve, 0);
+  }
+
+  function toggleValveOnly() {
+    sendCmd(1, state.pump, state.valve ? 0 : 1, 0);
+  }
+
+  function toggleAutoMode() {
+    sendCmd(2, state.pump, state.valve, state.auto ? 0 : 1);
+  }
+
+  function applyThresholds() {
+    sendCmd(3, state.pump, state.valve, state.auto);
+    alert('Đã gửi ngưỡng độ ẩm & khóa mặn mới xuống Node ESP32-S3!');
+  }
+
+  function drawChart() {
+    const canvas = $('chartCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Lưới ngang
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px sans-serif';
+    for (let i = 0; i <= 4; i++) {
+      const y = 16 + ((H - 32) * i) / 4;
+      ctx.beginPath(); ctx.moveTo(36, y); ctx.lineTo(W - 12, y); ctx.stroke();
+      ctx.fillText((100 - i * 25) + '%', 4, y + 4);
+    }
+
+    const pts = sessionRows.slice(-60);
+    if (pts.length < 2) return;
+
+    const plot = (getter, color, dashed) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      if (dashed) ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const x = 36 + ((W - 48) * idx) / (pts.length - 1);
+        const v = Math.max(0, Math.min(100, getter(p)));
+        const y = H - 16 - ((H - 32) * v) / 100;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    plot(p => p.soil, '#0284c7', false);
+    plot(p => p.flow * 10, '#d97706', true);
+    plot(p => (p.tds / 1000) * 20, '#dc2626', false);
+  }
+
+  function exportSessionCsv() {
+    if (sessionRows.length === 0) {
+      alert('Chưa có mẫu đo nào trong phiên này để xuất!');
+      return;
+    }
+    const header = 'ThoiGian,DoAmDat(%),TDS(ppm),DoMan(‰),LuuLuong(L/p),Pin(V),Bom,Van,TuDong,RSSI(dBm),SNR(dB)\n';
+    const body = sessionRows.map(r => [
+      r.time, r.soil, r.tds, r.ppt, r.flow, r.batt, r.pump, r.valve, r.auto, r.rssi, r.snr
+    ].join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chan_doan_ky_thuat_B115_${Date.now()}.csv`;
+    a.click();
+  }
+
+  $('btnConnect').addEventListener('click', connectCloud);
+  $('inPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') connectCloud(); });
+  $('btnLogout').addEventListener('click', () => {
+    if (client) { client.end(true); client = null; }
+    $('appView').style.display = 'none';
+    $('loginView').style.display = 'flex';
+    $('btnConnect').disabled = false;
+    $('btnConnect').textContent = 'KẾT NỐI TỚI TRANG TRẠI (WSS TLS)';
+  });
+</script>
+</body>
+</html>
