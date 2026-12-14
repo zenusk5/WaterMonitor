@@ -1,0 +1,526 @@
+/* ============================================================================
+   ĐỀ TÀI B115: PHÁT TRIỂN GIẢI PHÁP QUẢN LÝ VÀ SỬ DỤNG HIỆU QUẢ NGUỒN NƯỚC
+   TRONG NÔNG NGHIỆP THÔNG MINH — LOGIC KẾT NỐI EMQX CLOUD WSS :8084
+   ============================================================================ */
+
+const STORAGE_SESSION_KEY = 'farmwater_b115_mqtt_session_v1';
+const STORAGE_THEME_KEY   = 'farmwater_b115_theme_v1';
+
+let client = null;
+let cfg = { host: '', port: 8084, user: '', pass: '', nodeId: 1 };
+let state = { pump: 0, valve: 0, auto: 0, gwOnline: false };
+let sessionRows = [];
+let lastRawJson = '';
+let manualLogout = false;
+
+const $ = (id) => document.getElementById(id);
+
+function nowStr() {
+  return new Date().toLocaleTimeString('vi-VN', { hour12: false });
+}
+
+// ==================== 1. GIAO DIỆN SÁNG / TỐI (THEME) ====================
+function applyTheme(theme) {
+  const isLight = theme === 'light';
+  document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
+  localStorage.setItem(STORAGE_THEME_KEY, isLight ? 'light' : 'dark');
+  const icon = isLight ? '🌙 Tối' : '☀️ Sáng';
+  if ($('btnThemeLogin')) $('btnThemeLogin').textContent = icon;
+  if ($('btnThemeApp'))   $('btnThemeApp').textContent = icon;
+  drawChart();
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme');
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+}
+
+function initTheme() {
+  const saved = localStorage.getItem(STORAGE_THEME_KEY) || 'dark';
+  applyTheme(saved);
+}
+
+// ==================== 2. LƯU / KHÔI PHỤC PHIÊN ĐĂNG NHẬP ====================
+function saveSession(sessionObj, remember) {
+  clearSavedSession();
+  const str = JSON.stringify(sessionObj);
+  if (remember) {
+    localStorage.setItem(STORAGE_SESSION_KEY, str);
+  } else {
+    sessionStorage.setItem(STORAGE_SESSION_KEY, str);
+  }
+}
+
+function loadSavedSession() {
+  const raw = localStorage.getItem(STORAGE_SESSION_KEY) || sessionStorage.getItem(STORAGE_SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.host && parsed.user && parsed.pass) {
+      return parsed;
+    }
+  } catch (e) {
+    clearSavedSession();
+  }
+  return null;
+}
+
+function clearSavedSession() {
+  localStorage.removeItem(STORAGE_SESSION_KEY);
+  sessionStorage.removeItem(STORAGE_SESSION_KEY);
+}
+
+// ==================== 3. CONSOLE & THÔNG BÁO ====================
+function appendConsole(cls, text) {
+  const box = $('consoleBox');
+  if (!box) return;
+  const div = document.createElement('div');
+  div.className = cls;
+  div.textContent = `[${nowStr()}] ${text}`;
+  box.appendChild(div);
+  while (box.children.length > 250) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearConsole() {
+  $('consoleBox').innerHTML = '';
+}
+
+function copyLastJson() {
+  if (!lastRawJson) {
+    alert('Chưa có gói tin JSON nào để sao chép!');
+    return;
+  }
+  navigator.clipboard.writeText(lastRawJson).then(() => {
+    appendConsole('log-sys', 'Đã sao chép gói JSON mới nhất vào Clipboard.');
+  }).catch(() => {
+    alert(lastRawJson);
+  });
+}
+
+function showLoginError(msg) {
+  const el = $('loginErr');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function setBanner(type, text) {
+  const el = $('healthBanner');
+  el.className = 'banner ' + type;
+  el.textContent = text;
+}
+
+function resetConnectButton() {
+  $('btnConnect').disabled = false;
+  $('btnConnect').textContent = 'KẾT NỐI TỚI TRANG TRẠI (WSS TLS)';
+}
+
+// ==================== 4. KẾT NỐI & ĐĂNG XUẤT EMQX CLOUD ====================
+function connectCloud(autoCfg = null) {
+  const host   = autoCfg ? autoCfg.host   : $('inHost').value.trim();
+  const port   = autoCfg ? autoCfg.port   : (Number($('inPort').value) || 8084);
+  const user   = autoCfg ? autoCfg.user   : $('inUser').value.trim();
+  const pass   = autoCfg ? autoCfg.pass   : $('inPass').value;
+  const nodeId = autoCfg ? autoCfg.nodeId : Math.max(1, Number($('inNode').value) || 1);
+  const remember = autoCfg ? Boolean(localStorage.getItem(STORAGE_SESSION_KEY)) : $('chkRemember').checked;
+
+  if (!host || !user || !pass) {
+    showLoginError('Vui lòng nhập đầy đủ Host, Username và Password!');
+    return;
+  }
+
+  manualLogout = false;
+  $('loginErr').style.display = 'none';
+  $('btnConnect').disabled = true;
+  $('btnConnect').textContent = autoCfg ? 'Đang khôi phục phiên đăng nhập...' : 'Đang kết nối tới EMQX Cloud...';
+
+  cfg = { host, port, user, pass, nodeId };
+  const wsUrl = `wss://${host}:${port}/mqtt`;
+
+  try {
+    if (client) {
+      client.end(true);
+      client = null;
+    }
+    client = mqtt.connect(wsUrl, {
+      clientId: 'FarmTechWeb_' + Math.floor(Math.random() * 100000),
+      username: user,
+      password: pass,
+      clean: true,
+      connectTimeout: 8000,
+      reconnectPeriod: 4000,
+    });
+
+    let openedApp = false;
+    const topicTelemetry = `farm/node${nodeId}/telemetry`;
+    const topicStatus    = 'farm/gateway/status';
+
+    client.on('connect', () => {
+      if (manualLogout) return;
+      if (!openedApp) {
+        openedApp = true;
+        saveSession(cfg, remember);
+        $('loginView').style.display = 'none';
+        $('appView').style.display = 'block';
+        $('hdrBrokerInfo').textContent = `${wsUrl} • User: ${user} • Node #${nodeId}`;
+        requestAnimationFrame(drawChart);
+      }
+      $('pillBroker').className = 'pill ok';
+      $('pillBroker').textContent = '● Cloud WSS: Đã kết nối';
+      client.subscribe([topicTelemetry, topicStatus], { qos: 0 });
+      appendConsole('log-sys', `CONNECTED ${wsUrl} -> Subscribed ${topicTelemetry}, ${topicStatus}`);
+    });
+
+    client.on('error', (err) => {
+      appendConsole('log-err', `MQTT ERROR: ${err.message}`);
+      if (!openedApp) {
+        if (autoCfg) {
+          clearSavedSession();
+        }
+        showLoginError('Không kết nối được: kiểm tra lại mật khẩu ' + user + ' hoặc mạng Internet! (' + err.message + ')');
+        resetConnectButton();
+        if (client) {
+          client.end(true);
+          client = null;
+        }
+      }
+    });
+
+    client.on('close', () => {
+      if (manualLogout) return;
+      $('pillBroker').className = 'pill warn';
+      $('pillBroker').textContent = '● Mất kết nối — Đang nối lại...';
+    });
+
+    client.on('message', (topic, payload) => {
+      const raw = payload.toString('utf8').trim();
+      if (topic === topicStatus) {
+        const online = raw.toLowerCase() === 'online';
+        state.gwOnline = online;
+        $('pillGateway').className = online ? 'pill ok' : 'pill err';
+        $('pillGateway').textContent = online ? 'Gateway ESP8266: ONLINE' : 'Gateway ESP8266: OFFLINE';
+        appendConsole('log-sys', `LWT [${topic}] -> ${raw.toUpperCase()}`);
+        if (!online) {
+          setBanner('danger', '⚠ Gateway ESP8266 vừa mất kết nối (OFFLINE) — Kiểm tra nguồn USB 5V hoặc Wi-Fi nhà vườn!');
+        }
+        return;
+      }
+
+      if (topic === topicTelemetry) {
+        lastRawJson = raw;
+        appendConsole('log-rx', `RX [${topic}] ${raw}`);
+        try {
+          handleTelemetry(JSON.parse(raw));
+        } catch (e) {
+          appendConsole('log-err', 'Lỗi parse JSON: ' + e.message);
+        }
+      }
+    });
+  } catch (e) {
+    showLoginError('Lỗi khởi tạo kết nối: ' + e.message);
+    resetConnectButton();
+  }
+}
+
+function logout() {
+  if (!confirm('Bạn muốn đăng xuất và xóa phiên đăng nhập đã lưu trên trình duyệt này?')) {
+    return;
+  }
+  manualLogout = true;
+  clearSavedSession();
+  if (client) {
+    client.end(true);
+    client = null;
+  }
+  sessionRows = [];
+  lastRawJson = '';
+  state = { pump: 0, valve: 0, auto: 0, gwOnline: false };
+
+  $('appView').style.display = 'none';
+  $('loginView').style.display = 'flex';
+  $('inPass').value = '';
+  $('loginErr').style.display = 'none';
+  resetConnectButton();
+  $('inPass').focus();
+}
+
+// ==================== 5. CẬP NHẬT DỮ LIỆU & BIỂU ĐỒ ====================
+function handleTelemetry(d) {
+  const soil = Number(d.soil_pct ?? 0);
+  const tds  = Number(d.tds_ppm ?? 0);
+  const ppt  = (tds / 1000).toFixed(2);
+  const flow = Number(d.flow_lpm ?? 0);
+  const batt = Number(d.batt_v ?? 0);
+  const rssi = Number(d.rssi ?? 0);
+  const snr  = Number(d.snr ?? 0);
+  const msg  = Number(d.msg ?? 0);
+
+  state.pump = d.pump ? 1 : 0;
+  state.valve = d.valve ? 1 : 0;
+  state.auto = (d.auto || d.auto_mode) ? 1 : 0;
+  state.gwOnline = true;
+
+  const soilMin = Number($('cfgSoilMin').value) || 35;
+  const tdsLimit = Number($('cfgTdsMax').value) || 1000;
+  const highSalinity = Boolean(d.high_salinity) || tds >= tdsLimit;
+  const dryRun = Boolean(d.dry_run);
+  const lowBatt = Boolean(d.low_batt) || (batt > 1 && batt < 9.9);
+
+  $('pillGateway').className = 'pill ok';
+  $('pillGateway').textContent = 'Gateway ESP8266: ONLINE';
+  $('pillMsg').textContent = `Gói #${msg}`;
+
+  // KPI 1: Độ ẩm đất + thanh tiến trình
+  $('vSoil').textContent = `${soil}%`;
+  const soilLow = soil < soilMin;
+  $('vSoil').style.color = soilLow ? 'var(--amber)' : 'var(--blue)';
+  $('mSoil').style.width = `${Math.max(0, Math.min(100, soil))}%`;
+  $('mSoil').style.background = soilLow ? 'var(--amber)' : 'var(--blue)';
+  $('sSoil').textContent = soilLow ? `Đất đang khô (< ${soilMin}%)` : 'Độ ẩm đạt chuẩn';
+
+  // KPI 2: Độ mặn
+  $('vTds').textContent = `${ppt}‰`;
+  $('vTds').style.color = highSalinity ? 'var(--red)' : (tds >= 500 ? 'var(--amber)' : 'var(--green)');
+  $('sTds').textContent = `${tds} ppm • ${highSalinity ? 'NHIỄM MẶN (KHÓA BƠM)' : (tds >= 500 ? 'Nước hơi lợ' : 'Nước ngọt an toàn')}`;
+
+  // KPI 3: Lưu lượng
+  $('vFlow').textContent = `${flow.toFixed(1)} L/p`;
+  $('vFlow').style.color = dryRun ? 'var(--red)' : (flow > 0.2 ? 'var(--blue)' : 'var(--amber)');
+  $('sFlow').textContent = dryRun ? '🚨 CẢNH BÁO BƠM CHẠY KHÔ!' : 'Cờ chạy khô: Bình thường';
+
+  // KPI 4: Pin 3S + thanh tiến trình (thang 9.6V - 12.6V đồng bộ App Android)
+  const battPct = batt > 1 ? Math.max(0, Math.min(100, Math.round(((batt - 9.6) / 3.0) * 100))) : 0;
+  $('vBatt').textContent = `${batt.toFixed(2)} V`;
+  $('vBatt').style.color = lowBatt ? 'var(--red)' : 'var(--text-strong)';
+  $('mBatt').style.width = `${battPct}%`;
+  $('mBatt').style.background = lowBatt ? 'var(--red)' : (battPct > 40 ? 'var(--green)' : 'var(--amber)');
+  $('sBatt').textContent = batt > 1 ? `Ước lượng ~${battPct}% ${lowBatt ? '(CẦN SẠC PIN!)' : '(Ổn định)'}` : 'Chưa đo được áp pin';
+
+  // KPI 5: LoRa RSSI / SNR
+  $('vRssi').textContent = rssi !== 0 ? `${rssi} dBm` : '-- dBm';
+  let loraQuality = 'Chưa rõ';
+  if (rssi !== 0) {
+    if (rssi > -85) loraQuality = 'Sóng rất mạnh';
+    else if (rssi > -105) loraQuality = 'Sóng ổn định';
+    else loraQuality = 'Sóng yếu — kiểm tra anten!';
+  }
+  $('sRssi').textContent = `SNR: ${snr.toFixed(1)} dB • ${loraQuality}`;
+
+  // KPI 6: Chấp hành
+  $('vActuator').textContent = `BƠM: ${state.pump ? 'BẬT' : 'TẮT'} • VAN: ${state.valve ? 'MỞ' : 'ĐÓNG'}`;
+  $('vActuator').style.color = state.pump ? 'var(--green)' : 'var(--text-strong)';
+  $('sActuator').textContent = `Chế độ: ${state.auto ? 'TỰ ĐỘNG' : 'ĐIỀU KHIỂN TAY'}`;
+  $('btnToggleAuto').textContent = state.auto ? 'Đang ở chế độ TỰ ĐỘNG (Bấm để tắt)' : 'Đang ở chế độ TAY (Bấm bật TỰ ĐỘNG)';
+
+  // Banner chẩn đoán tổng quan
+  if (highSalinity) {
+    setBanner('danger', `🚨 CẢNH BÁO NƯỚC MẶN (${ppt}‰ = ${tds} ppm) — Node ESP32-S3 đã tự động khóa máy bơm!`);
+  } else if (dryRun) {
+    setBanner('danger', '🚨 CẢNH BÁO BƠM CHẠY KHÔ — Không có nước qua YF-S201, kiểm tra nguồn nước / đường ống ngoài vườn!');
+  } else if (lowBatt) {
+    setBanner('warn', `🔋 PIN 3S NGOÀI VƯỜN YẾU (${batt.toFixed(2)}V < 9.9V) — Lên lịch sạc/thay pin 12.6V cho Node!`);
+  } else if (rssi !== 0 && rssi <= -105) {
+    setBanner('warn', `📡 SÓNG LORA YẾU (${rssi} dBm, SNR ${snr.toFixed(1)} dB) — Kiểm tra anten 433 MHz hoặc vị trí đặt Gateway!`);
+  } else {
+    setBanner('safe', `✔ HỆ THỐNG KHỎE — LoRa ${rssi} dBm • Pin ${batt.toFixed(2)}V • Nước ngọt ${ppt}‰ • Ẩm đất ${soil}%`);
+  }
+
+  sessionRows.push({
+    time: new Date().toISOString(),
+    soil, tds, ppt, flow, batt, pump: state.pump, valve: state.valve, auto: state.auto, rssi, snr
+  });
+  if (sessionRows.length > 1000) sessionRows.shift();
+
+  $('txtLastUpdate').textContent = `Cập nhật cuối: ${nowStr()}`;
+  $('txtSampleCount').textContent = `Số mẫu phiên này: ${sessionRows.length}`;
+  drawChart();
+}
+
+// ==================== 6. GỬI LỆNH ĐIỀU KHIỂN ====================
+function sendCmd(cmdType, pump, valve, autoMode) {
+  if (!client || !client.connected) {
+    alert('Chưa kết nối tới Cloud MQTT!');
+    return;
+  }
+  const payloadObj = {
+    node_id: cfg.nodeId,
+    cmd: cmdType,
+    pump: pump,
+    valve: valve,
+    auto: autoMode,
+    soil_min: Number($('cfgSoilMin').value) || 35,
+    tds_max: Number($('cfgTdsMax').value) || 1000,
+    source: 'tech_web_vercel',
+  };
+  const topic = `farm/node${cfg.nodeId}/command`;
+  const str = JSON.stringify(payloadObj);
+  client.publish(topic, str, { qos: 1 });
+  appendConsole('log-tx', `TX [${topic}] ${str}`);
+}
+
+function togglePumpOnly() {
+  const nextPump = state.pump ? 0 : 1;
+  if (nextPump === 1 && !state.valve) {
+    if (!confirm('Van điện đang ĐÓNG! Bật riêng máy bơm có thể gây nén áp đường ống. Tiếp tục?')) return;
+  }
+  sendCmd(1, nextPump, state.valve, 0);
+}
+
+function toggleValveOnly() {
+  sendCmd(1, state.pump, state.valve ? 0 : 1, 0);
+}
+
+function toggleAutoMode() {
+  sendCmd(2, state.pump, state.valve, state.auto ? 0 : 1);
+}
+
+function applyThresholds() {
+  sendCmd(3, state.pump, state.valve, state.auto);
+  alert('Đã gửi ngưỡng độ ẩm & khóa mặn mới xuống Node ESP32-S3!');
+}
+
+// ==================== 7. BIỂU ĐỒ CANVAS SẮC NÉT (HiDPI) ====================
+function drawChart() {
+  const canvas = $('chartCanvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const W = rect.width;
+  const H = rect.height;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  const cs = getComputedStyle(document.documentElement);
+  const gridColor = cs.getPropertyValue('--chart-grid').trim() || 'rgba(148,163,184,0.16)';
+  const mutedColor = cs.getPropertyValue('--muted').trim() || '#94a3b8';
+
+  // Lưới ngang
+  ctx.strokeStyle = gridColor;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = mutedColor;
+  ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+  for (let i = 0; i <= 4; i++) {
+    const y = 18 + ((H - 36) * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(40, y);
+    ctx.lineTo(W - 14, y);
+    ctx.stroke();
+    ctx.fillText((100 - i * 25) + '%', 6, y + 4);
+  }
+
+  const pts = sessionRows.slice(-60);
+  if (pts.length < 2) {
+    ctx.fillStyle = mutedColor;
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Đang chờ tối thiểu 2 mẫu dữ liệu để vẽ biểu đồ...', W / 2, H / 2);
+    ctx.restore();
+    return;
+  }
+
+  const plot = (getter, color, dashed, fillAlpha) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (dashed) ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    let lastX = 40, lastY = H - 18;
+    pts.forEach((p, idx) => {
+      const x = 40 + ((W - 54) * idx) / (pts.length - 1);
+      const v = Math.max(0, Math.min(100, getter(p)));
+      const y = H - 18 - ((H - 36) * v) / 100;
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      lastX = x;
+      lastY = y;
+    });
+    ctx.stroke();
+
+    if (fillAlpha) {
+      ctx.setLineDash([]);
+      ctx.lineTo(lastX, H - 18);
+      ctx.lineTo(40, H - 18);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, 18, 0, H - 18);
+      grad.addColorStop(0, fillAlpha);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    // Chấm tròn đầu mút mới nhất
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  plot(p => p.soil, '#38bdf8', false, 'rgba(56, 189, 248, 0.16)');
+  plot(p => p.flow * 10, '#f59e0b', true, null);
+  plot(p => (p.tds / 1000) * 20, '#ef4444', false, null);
+
+  ctx.restore();
+}
+
+// ==================== 8. XUẤT EXCEL (.CSV) ====================
+function exportSessionCsv() {
+  if (sessionRows.length === 0) {
+    alert('Chưa có mẫu đo nào trong phiên này để xuất!');
+    return;
+  }
+  const header = 'ThoiGian,DoAmDat(%),TDS(ppm),DoMan(‰),LuuLuong(L/p),Pin(V),Bom,Van,TuDong,RSSI(dBm),SNR(dB)\n';
+  const body = sessionRows.map(r => [
+    r.time, r.soil, r.tds, r.ppt, r.flow, r.batt, r.pump, r.valve, r.auto, r.rssi, r.snr
+  ].join(',')).join('\n');
+  const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `chan_doan_ky_thuat_B115_${Date.now()}.csv`;
+  a.click();
+}
+
+// ==================== 9. KHỞI TẠO & GẮN SỰ KIỆN ====================
+window.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+
+  $('btnConnect').addEventListener('click', () => connectCloud(null));
+  $('inPass').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') connectCloud(null);
+  });
+  $('btnLogout').addEventListener('click', logout);
+  $('btnThemeLogin').addEventListener('click', toggleTheme);
+  $('btnThemeApp').addEventListener('click', toggleTheme);
+
+  $('btnTogglePass').addEventListener('click', () => {
+    const inp = $('inPass');
+    const isPass = inp.type === 'password';
+    inp.type = isPass ? 'text' : 'password';
+    $('btnTogglePass').textContent = isPass ? '🙈' : '👁';
+  });
+
+  window.addEventListener('resize', drawChart);
+
+  // Tự động đăng nhập lại nếu còn phiên đã lưu (không cần nhập lại mật khẩu khi F5!)
+  const saved = loadSavedSession();
+  if (saved) {
+    $('inHost').value = saved.host;
+    $('inPort').value = saved.port;
+    $('inUser').value = saved.user;
+    $('inPass').value = saved.pass;
+    $('inNode').value = saved.nodeId;
+    connectCloud(saved);
+  }
+});
