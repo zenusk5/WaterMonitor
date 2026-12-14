@@ -264,7 +264,7 @@ function handleTelemetry(d) {
   const tdsLimit = Number($('cfgTdsMax').value) || 1000;
   const highSalinity = Boolean(d.high_salinity) || tds >= tdsLimit;
   const dryRun = Boolean(d.dry_run);
-  const lowBatt = Boolean(d.low_batt) || (batt > 1 && batt < 9.9);
+  const lowBatt = Boolean(d.low_batt) || (batt >= 5.0 && batt < 9.9);
 
   $('pillGateway').className = 'pill ok';
   $('pillGateway').textContent = 'Gateway ESP8266: ONLINE';
@@ -361,13 +361,21 @@ function sendCmd(cmdType, pump, valve, autoMode) {
 function togglePumpOnly() {
   const nextPump = state.pump ? 0 : 1;
   if (nextPump === 1 && !state.valve) {
-    if (!confirm('Van điện đang ĐÓNG! Bật riêng máy bơm có thể gây nén áp đường ống. Tiếp tục?')) return;
+    if (!confirm('Van điện đang ĐÓNG! Khóa liên động sẽ tự MỞ VAN trước 300ms rồi mới BẬT BƠM để bảo vệ đường ống. Tiếp tục?')) return;
+    sendCmd(1, 1, 1, 0);
+    return;
   }
   sendCmd(1, nextPump, state.valve, 0);
 }
 
 function toggleValveOnly() {
-  sendCmd(1, state.pump, state.valve ? 0 : 1, 0);
+  const nextValve = state.valve ? 0 : 1;
+  if (nextValve === 0 && state.pump) {
+    if (!confirm('Máy bơm đang CHẠY! Khóa liên động sẽ TẮT BƠM trước 300ms rồi mới ĐÓNG VAN để chống búa nước. Tiếp tục?')) return;
+    sendCmd(1, 0, 0, 0);
+    return;
+  }
+  sendCmd(1, state.pump, nextValve, 0);
 }
 
 function toggleAutoMode() {
