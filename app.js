@@ -265,6 +265,7 @@ function handleTelemetry(d) {
   const highSalinity = Boolean(d.high_salinity) || tds >= tdsLimit;
   const dryRun = Boolean(d.dry_run);
   const lowBatt = Boolean(d.low_batt) || (batt >= 5.0 && batt < 9.9);
+  const sensorFault = Boolean(d.sensor_fault);
 
   $('pillGateway').className = 'pill ok';
   $('pillGateway').textContent = 'Gateway ESP8266: ONLINE';
@@ -288,13 +289,13 @@ function handleTelemetry(d) {
   $('vFlow').style.color = dryRun ? 'var(--red)' : (flow > 0.2 ? 'var(--blue)' : 'var(--amber)');
   $('sFlow').textContent = dryRun ? '🚨 CẢNH BÁO BƠM CHẠY KHÔ!' : 'Cờ chạy khô: Bình thường';
 
-  // KPI 4: Pin 3S + thanh tiến trình (thang 9.6V - 12.6V đồng bộ App Android)
-  const battPct = batt > 1 ? Math.max(0, Math.min(100, Math.round(((batt - 9.6) / 3.0) * 100))) : 0;
-  $('vBatt').textContent = `${batt.toFixed(2)} V`;
+  // KPI 4: Pin 3S + thanh tiến trình (thang 9.6V - 12.6V đồng bộ App Android; < 5.0V là test USB chưa cắm pin 3S)
+  const battPct = batt >= 5.0 ? Math.max(0, Math.min(100, Math.round(((batt - 9.6) / 3.0) * 100))) : 0;
+  $('vBatt').textContent = batt >= 5.0 ? `${batt.toFixed(2)} V` : 'USB / -- V';
   $('vBatt').style.color = lowBatt ? 'var(--red)' : 'var(--text-strong)';
   $('mBatt').style.width = `${battPct}%`;
   $('mBatt').style.background = lowBatt ? 'var(--red)' : (battPct > 40 ? 'var(--green)' : 'var(--amber)');
-  $('sBatt').textContent = batt > 1 ? `Ước lượng ~${battPct}% ${lowBatt ? '(CẦN SẠC PIN!)' : '(Ổn định)'}` : 'Chưa đo được áp pin';
+  $('sBatt').textContent = batt >= 5.0 ? `Ước lượng ~${battPct}% ${lowBatt ? '(CẦN SẠC PIN!)' : '(Ổn định)'}` : 'Chưa cắm pin 3S (chạy nguồn USB)';
 
   // KPI 5: LoRa RSSI / SNR
   $('vRssi').textContent = rssi !== 0 ? `${rssi} dBm` : '-- dBm';
@@ -317,6 +318,8 @@ function handleTelemetry(d) {
     setBanner('danger', `🚨 CẢNH BÁO NƯỚC MẶN (${ppt}‰ = ${tds} ppm) — Node ESP32-S3 đã tự động khóa máy bơm!`);
   } else if (dryRun) {
     setBanner('danger', '🚨 CẢNH BÁO BƠM CHẠY KHÔ — Không có nước qua YF-S201, kiểm tra nguồn nước / đường ống ngoài vườn!');
+  } else if (sensorFault) {
+    setBanner('danger', '⚠ LỖI CẢM BIẾN ĐỘ ẨM ĐẤT (CHẬP MASS / ADC <= 50) — Kiểm tra dây AO/VCC/GND tại GPIO 4!');
   } else if (lowBatt) {
     setBanner('warn', `🔋 PIN 3S NGOÀI VƯỜN YẾU (${batt.toFixed(2)}V < 9.9V) — Lên lịch sạc/thay pin 12.6V cho Node!`);
   } else if (rssi !== 0 && rssi <= -105) {
