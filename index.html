@@ -18,7 +18,7 @@
       </div>
 
       <h1>Phát Triển Giải Pháp Quản Lý &amp; Sử Dụng Hiệu Quả Nguồn Nước</h1>
-      <p class="sub">Nông nghiệp thông minh • Kết nối trực tiếp EMQX Cloud (WSS TLS 8084).</p>
+      <p class="sub">Giám sát Ao hồ / Bể chứa nước ngọt nông nghiệp • Kết nối EMQX Cloud (WSS TLS 8084).</p>
 
       <div class="row2">
         <div class="field">
@@ -85,16 +85,16 @@
         ⏳ Đã kết nối Cloud MQTT — Đang chờ gói tin đầu tiên từ Gateway ESP8266...
       </div>
 
-      <!-- 6 THẺ THÔNG SỐ KỸ THUẬT -->
+      <!-- 6 THẺ THÔNG SỐ GIÁM SÁT AO / BỂ CHỨA NƯỚC NGỌT -->
       <section class="grid-kpi">
         <div class="card kpi-card">
           <div class="kpi-head">
-            <span class="kpi-label">Độ ẩm đất (GPIO 4)</span>
-            <span class="kpi-ico">🌱</span>
+            <span class="kpi-label">Mực nước Ao/Bể (Siêu âm)</span>
+            <span class="kpi-ico">🌊</span>
           </div>
-          <div id="vSoil" class="kpi-val" style="color:var(--blue)">--%</div>
-          <div class="meter"><div id="mSoil" class="meter-fill"></div></div>
-          <div id="sSoil" class="kpi-sub">Chưa có dữ liệu</div>
+          <div id="vWater" class="kpi-val" style="color:var(--blue)">--%</div>
+          <div class="meter"><div id="mWater" class="meter-fill"></div></div>
+          <div id="sWater" class="kpi-sub">Chờ số liệu khoảng cách &amp; xu hướng</div>
         </div>
 
         <div class="card kpi-card">
@@ -108,11 +108,11 @@
 
         <div class="card kpi-card">
           <div class="kpi-head">
-            <span class="kpi-label">Lưu lượng YF-S201 (GPIO 21)</span>
-            <span class="kpi-ico">🚿</span>
+            <span class="kpi-label">Độ đục Nước (GPIO 4)</span>
+            <span class="kpi-ico">💧</span>
           </div>
-          <div id="vFlow" class="kpi-val" style="color:var(--amber)">0.0 L/p</div>
-          <div id="sFlow" class="kpi-sub">Cờ chạy khô: Bình thường</div>
+          <div id="vTurb" class="kpi-val" style="color:var(--amber)">-- NTU</div>
+          <div id="sTurb" class="kpi-sub">Ngưỡng khóa đục: 300 NTU</div>
         </div>
 
         <div class="card kpi-card">
@@ -148,10 +148,10 @@
       <section class="grid-main">
         <div class="card">
           <div class="card-head">
-            <span class="card-title">BIỂU ĐỒ GIÁM SÁT PHIÊN LÀM VIỆC (REAL-TIME)</span>
+            <span class="card-title">BIỂU ĐỒ GIÁM SÁT NGUỒN NƯỚC AO/BỂ (REAL-TIME)</span>
             <div class="legend">
-              <b style="color:#38bdf8;">━ Ẩm đất (%)</b>
-              <b style="color:#f59e0b;">┅ Lưu lượng (L/p×10)</b>
+              <b style="color:#38bdf8;">━ Mực nước (%)</b>
+              <b style="color:#f59e0b;">┅ Độ đục (NTU÷10)</b>
               <b style="color:#ef4444;">━ Độ mặn (‰×20)</b>
             </div>
           </div>
@@ -181,15 +181,19 @@
           </div>
 
           <div class="divider"></div>
-          <div class="section-sub">Cập nhật ngưỡng bảo vệ từ xa cho Node ESP32-S3:</div>
+          <div class="section-sub">Cập nhật ngưỡng quản lý nguồn nước cho Node ESP32-S3:</div>
           <div class="thresh-row">
             <div class="field" style="margin-bottom:0;">
-              <label for="cfgSoilMin">Ẩm bắt đầu tưới (%)</label>
-              <input id="cfgSoilMin" type="number" value="35" min="10" max="90" />
+              <label for="cfgLevelMin">Mực bơm (%)</label>
+              <input id="cfgLevelMin" type="number" value="35" min="10" max="75" />
             </div>
             <div class="field" style="margin-bottom:0;">
               <label for="cfgTdsMax">Khóa mặn (ppm)</label>
               <input id="cfgTdsMax" type="number" value="1000" min="200" max="5000" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfgTurbMax">Khóa đục (NTU)</label>
+              <input id="cfgTurbMax" type="number" value="300" min="50" max="2000" />
             </div>
           </div>
           <button class="btn btn-outline btn-full" type="button" onclick="applyThresholds()">Gửi ngưỡng xuống Node ESP32-S3</button>

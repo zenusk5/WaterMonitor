@@ -548,7 +548,7 @@ canvas#chartCanvas {
 
 .thresh-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -584,4 +584,5 @@ canvas#chartCanvas {
   main { padding: 0 12px 32px; }
   .brand h2 { font-size: 14.5px; }
   .ctrl-grid { grid-template-columns: 1fr; }
+  .thresh-row { grid-template-columns: 1fr; }
 }

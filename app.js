@@ -244,50 +244,63 @@ function logout() {
   $('inPass').focus();
 }
 
-// ==================== 5. CẬP NHẬT DỮ LIỆU & BIỂU ĐỒ ====================
+// ==================== 5. CẬP NHẬT DỮ LIỆU AO / BỂ CHỨA & BIỂU ĐỒ ====================
+function trendDisplay(t) {
+  if (t > 0) return '↗ Đang dâng';
+  if (t < 0) return '↘ Đang hạ';
+  return '━ Ổn định';
+}
+
 function handleTelemetry(d) {
-  const soil = Number(d.soil_pct ?? 0);
-  const tds  = Number(d.tds_ppm ?? 0);
-  const ppt  = (tds / 1000).toFixed(2);
-  const flow = Number(d.flow_lpm ?? 0);
-  const batt = Number(d.batt_v ?? 0);
-  const rssi = Number(d.rssi ?? 0);
-  const snr  = Number(d.snr ?? 0);
-  const msg  = Number(d.msg ?? 0);
+  const waterPct = Number(d.water_pct ?? d.soil_pct ?? 0);
+  const distCm   = Number(d.distance_cm ?? 0);
+  const levelCm  = Number(d.water_level_cm ?? 0);
+  const trend    = Number(d.level_trend ?? 0);
+  const tds      = Number(d.tds_ppm ?? 0);
+  const ppt      = (tds / 1000).toFixed(2);
+  const turb     = Number(d.turbidity_ntu ?? 0);
+  const batt     = Number(d.batt_v ?? 0);
+  const rssi     = Number(d.rssi ?? 0);
+  const snr      = Number(d.snr ?? 0);
+  const msg      = Number(d.msg ?? 0);
+  const isSim    = Boolean(d.sim);
 
   state.pump = d.pump ? 1 : 0;
   state.valve = d.valve ? 1 : 0;
   state.auto = (d.auto || d.auto_mode) ? 1 : 0;
   state.gwOnline = true;
 
-  const soilMin = Number($('cfgSoilMin').value) || 35;
+  const levelMin = Number($('cfgLevelMin').value) || 35;
   const tdsLimit = Number($('cfgTdsMax').value) || 1000;
-  const highSalinity = Boolean(d.high_salinity) || tds >= tdsLimit;
-  const dryRun = Boolean(d.dry_run);
-  const lowBatt = Boolean(d.low_batt) || (batt >= 5.0 && batt < 9.9);
-  const sensorFault = Boolean(d.sensor_fault);
+  const turbLimit = Number($('cfgTurbMax').value) || 300;
+  const highSalinity  = Boolean(d.high_salinity) || tds >= tdsLimit;
+  const highTurbidity = Boolean(d.high_turbidity) || turb >= turbLimit;
+  const waterLow      = Boolean(d.water_low) || waterPct <= 15;
+  const waterFull     = Boolean(d.water_full) || waterPct >= 95;
+  const lowBatt       = Boolean(d.low_batt) || (batt >= 5.0 && batt < 9.9);
 
   $('pillGateway').className = 'pill ok';
   $('pillGateway').textContent = 'Gateway ESP8266: ONLINE';
-  $('pillMsg').textContent = `Gói #${msg}`;
+  $('pillMsg').textContent = `Gói #${msg}${isSim ? ' • SIM' : ''}`;
 
-  // KPI 1: Độ ẩm đất + thanh tiến trình
-  $('vSoil').textContent = `${soil}%`;
-  const soilLow = soil < soilMin;
-  $('vSoil').style.color = soilLow ? 'var(--amber)' : 'var(--blue)';
-  $('mSoil').style.width = `${Math.max(0, Math.min(100, soil))}%`;
-  $('mSoil').style.background = soilLow ? 'var(--amber)' : 'var(--blue)';
-  $('sSoil').textContent = soilLow ? `Đất đang khô (< ${soilMin}%)` : 'Độ ẩm đạt chuẩn';
+  // KPI 1: Mực nước ao/bể + khoảng cách siêu âm + xu hướng dâng/hạ
+  $('vWater').textContent = `${waterPct}%`;
+  $('vWater').style.color = waterLow ? 'var(--red)' : (waterPct < levelMin ? 'var(--amber)' : 'var(--blue)');
+  $('mWater').style.width = `${Math.max(0, Math.min(100, waterPct))}%`;
+  $('mWater').style.background = waterLow ? 'var(--red)' : (waterPct < levelMin ? 'var(--amber)' : 'var(--blue)');
+  $('sWater').textContent = `${levelCm.toFixed(1)} cm (KC ${distCm.toFixed(1)} cm) • ${trendDisplay(trend)}`;
 
-  // KPI 2: Độ mặn
+  // KPI 2: Độ mặn TDS
   $('vTds').textContent = `${ppt}‰`;
   $('vTds').style.color = highSalinity ? 'var(--red)' : (tds >= 500 ? 'var(--amber)' : 'var(--green)');
   $('sTds').textContent = `${tds} ppm • ${highSalinity ? 'NHIỄM MẶN (KHÓA BƠM)' : (tds >= 500 ? 'Nước hơi lợ' : 'Nước ngọt an toàn')}`;
 
-  // KPI 3: Lưu lượng
-  $('vFlow').textContent = `${flow.toFixed(1)} L/p`;
-  $('vFlow').style.color = dryRun ? 'var(--red)' : (flow > 0.2 ? 'var(--blue)' : 'var(--amber)');
-  $('sFlow').textContent = dryRun ? '🚨 CẢNH BÁO BƠM CHẠY KHÔ!' : 'Cờ chạy khô: Bình thường';
+  // KPI 3: Độ đục nước (NTU)
+  $('vTurb').textContent = `${turb} NTU`;
+  $('vTurb').style.color = highTurbidity ? 'var(--red)' : (turb >= 100 ? 'var(--amber)' : 'var(--green)');
+  $('sTurb').textContent = highTurbidity
+    ? `QUÁ ĐỤC (>= ${turbLimit} NTU — KHÓA BƠM)`
+    : (turb >= 100 ? 'Nước hơi đục / có cặn lơ lửng' : 'Nước trong sạch đạt chuẩn');
 
   // KPI 4: Pin 3S + thanh tiến trình (thang 9.6V - 12.6V đồng bộ App Android; < 5.0V là test USB chưa cắm pin 3S)
   const battPct = batt >= 5.0 ? Math.max(0, Math.min(100, Math.round(((batt - 9.6) / 3.0) * 100))) : 0;
@@ -310,27 +323,30 @@ function handleTelemetry(d) {
   // KPI 6: Chấp hành
   $('vActuator').textContent = `BƠM: ${state.pump ? 'BẬT' : 'TẮT'} • VAN: ${state.valve ? 'MỞ' : 'ĐÓNG'}`;
   $('vActuator').style.color = state.pump ? 'var(--green)' : 'var(--text-strong)';
-  $('sActuator').textContent = `Chế độ: ${state.auto ? 'TỰ ĐỘNG' : 'ĐIỀU KHIỂN TAY'}`;
+  $('sActuator').textContent = `Chế độ: ${state.auto ? 'TỰ ĐỘNG ĐIỀU TIẾT' : 'ĐIỀU KHIỂN TAY'}`;
   $('btnToggleAuto').textContent = state.auto ? 'Đang ở chế độ TỰ ĐỘNG (Bấm để tắt)' : 'Đang ở chế độ TAY (Bấm bật TỰ ĐỘNG)';
 
   // Banner chẩn đoán tổng quan
   if (highSalinity) {
-    setBanner('danger', `🚨 CẢNH BÁO NƯỚC MẶN (${ppt}‰ = ${tds} ppm) — Node ESP32-S3 đã tự động khóa máy bơm!`);
-  } else if (dryRun) {
-    setBanner('danger', '🚨 CẢNH BÁO BƠM CHẠY KHÔ — Không có nước qua YF-S201, kiểm tra nguồn nước / đường ống ngoài vườn!');
-  } else if (sensorFault) {
-    setBanner('danger', '⚠ LỖI CẢM BIẾN ĐỘ ẨM ĐẤT (CHẬP MASS / ADC <= 50) — Kiểm tra dây AO/VCC/GND tại GPIO 4!');
+    setBanner('danger', `🚨 CẢNH BÁO NƯỚC MẶN (${ppt}‰ = ${tds} ppm) — Node ESP32-S3 đã tự khóa bơm bảo vệ ao/bể ngọt!`);
+  } else if (highTurbidity) {
+    setBanner('danger', `🚨 CẢNH BÁO NƯỚC QUÁ ĐỤC (${turb} NTU >= ${turbLimit} NTU) — Đã khóa bơm, cần lắng lọc nguồn cấp!`);
+  } else if (waterLow) {
+    setBanner('danger', `🚨 AO / BỂ SẮP CẠN ĐÁY (${waterPct}% • ${levelCm.toFixed(1)} cm) — Cần bổ sung nguồn nước ngọt ngay!`);
+  } else if (waterFull) {
+    setBanner('warn', `🌊 AO / BỂ ĐÃ ĐẦY TRÀN (${waterPct}%) — Hệ thống tự giữ bơm TẮT để chống tràn!`);
   } else if (lowBatt) {
-    setBanner('warn', `🔋 PIN 3S NGOÀI VƯỜN YẾU (${batt.toFixed(2)}V < 9.9V) — Lên lịch sạc/thay pin 12.6V cho Node!`);
+    setBanner('warn', `🔋 PIN 3S TRẠM ĐO YẾU (${batt.toFixed(2)}V < 9.9V) — Lên lịch sạc/thay pin 12.6V cho Node!`);
   } else if (rssi !== 0 && rssi <= -105) {
     setBanner('warn', `📡 SÓNG LORA YẾU (${rssi} dBm, SNR ${snr.toFixed(1)} dB) — Kiểm tra anten 433 MHz hoặc vị trí đặt Gateway!`);
   } else {
-    setBanner('safe', `✔ HỆ THỐNG KHỎE — LoRa ${rssi} dBm • Pin ${batt.toFixed(2)}V • Nước ngọt ${ppt}‰ • Ẩm đất ${soil}%`);
+    setBanner('safe', `✔ NGUỒN NƯỚC ỔN ĐỊNH — Mực ${waterPct}% (${trendDisplay(trend)}) • Nước ngọt ${ppt}‰ • Độ đục ${turb} NTU • LoRa ${rssi} dBm`);
   }
 
   sessionRows.push({
     time: new Date().toISOString(),
-    soil, tds, ppt, flow, batt, pump: state.pump, valve: state.valve, auto: state.auto, rssi, snr
+    waterPct, levelCm, distCm, trend, tds, ppt, turb, batt,
+    pump: state.pump, valve: state.valve, auto: state.auto, rssi, snr
   });
   if (sessionRows.length > 1000) sessionRows.shift();
 
@@ -345,14 +361,17 @@ function sendCmd(cmdType, pump, valve, autoMode) {
     alert('Chưa kết nối tới Cloud MQTT!');
     return;
   }
+  const lvlMin = Number($('cfgLevelMin').value) || 35;
   const payloadObj = {
     node_id: cfg.nodeId,
     cmd: cmdType,
     pump: pump,
     valve: valve,
     auto: autoMode,
-    soil_min: Number($('cfgSoilMin').value) || 35,
+    level_min: lvlMin,
+    soil_min: lvlMin,
     tds_max: Number($('cfgTdsMax').value) || 1000,
+    turb_max: Number($('cfgTurbMax').value) || 300,
     source: 'tech_web_vercel',
   };
   const topic = `farm/node${cfg.nodeId}/command`;
@@ -479,8 +498,8 @@ function drawChart() {
     ctx.restore();
   };
 
-  plot(p => p.soil, '#38bdf8', false, 'rgba(56, 189, 248, 0.16)');
-  plot(p => p.flow * 10, '#f59e0b', true, null);
+  plot(p => p.waterPct, '#38bdf8', false, 'rgba(56, 189, 248, 0.16)');
+  plot(p => p.turb / 10, '#f59e0b', true, null);
   plot(p => (p.tds / 1000) * 20, '#ef4444', false, null);
 
   ctx.restore();
@@ -492,14 +511,14 @@ function exportSessionCsv() {
     alert('Chưa có mẫu đo nào trong phiên này để xuất!');
     return;
   }
-  const header = 'ThoiGian,DoAmDat(%),TDS(ppm),DoMan(‰),LuuLuong(L/p),Pin(V),Bom,Van,TuDong,RSSI(dBm),SNR(dB)\n';
+  const header = 'ThoiGian,MucNuoc(%),DoSau(cm),KhoangCach(cm),XuHuong,TDS(ppm),DoMan(‰),DoDuc(NTU),Pin(V),Bom,Van,TuDong,RSSI(dBm),SNR(dB)\n';
   const body = sessionRows.map(r => [
-    r.time, r.soil, r.tds, r.ppt, r.flow, r.batt, r.pump, r.valve, r.auto, r.rssi, r.snr
+    r.time, r.waterPct, r.levelCm, r.distCm, r.trend, r.tds, r.ppt, r.turb, r.batt, r.pump, r.valve, r.auto, r.rssi, r.snr
   ].join(',')).join('\n');
   const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `chan_doan_ky_thuat_B115_${Date.now()}.csv`;
+  a.download = `giam_sat_ao_be_B115_${Date.now()}.csv`;
   a.click();
 }
 
