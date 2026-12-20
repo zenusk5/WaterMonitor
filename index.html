@@ -200,6 +200,39 @@
         </div>
       </section>
 
+      <!-- PHÂN TÍCH XU HƯỚNG DÀI HẠN & SO SÁNH CÙNG KHUNG GIỜ (AI TẦNG 2 — SQL SERVER) -->
+      <section class="card trend-section">
+        <div class="card-head">
+          <span class="card-title">📈 PHÂN TÍCH XU HƯỚNG DÀI HẠN &amp; SO SÁNH CÙNG KHUNG GIỜ (AI TẦNG 2)</span>
+          <span id="trendModeBadge" class="pill">Chờ máy chủ SQL đồng bộ...</span>
+        </div>
+
+        <div id="trendCompareLabel" class="trend-sub">
+          Chạy <code>node server.js</code> để máy chủ SQL Server 2022 tự phân tích so sánh cùng khung giờ nhiều ngày &amp; đẩy xu hướng lên Cloud.
+        </div>
+
+        <div class="trend-grid">
+          <div class="trend-box">
+            <div class="trend-box-lbl">Xu hướng Độ mặn (TDS)</div>
+            <div id="tTdsVal" class="trend-box-val">--</div>
+            <div id="tTdsSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</div>
+          </div>
+          <div class="trend-box">
+            <div class="trend-box-lbl">Xu hướng Độ đục (NTU)</div>
+            <div id="tTurbVal" class="trend-box-val">--</div>
+            <div id="tTurbSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</div>
+          </div>
+          <div class="trend-box">
+            <div class="trend-box-lbl">Xu hướng Mực nước Ao/Bể</div>
+            <div id="tWaterVal" class="trend-box-val">--</div>
+            <div id="tWaterSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</div>
+          </div>
+        </div>
+
+        <div id="trendBestHour" class="trend-best" style="display:none;"></div>
+        <div id="trendRec" class="trend-rec">💡 Chờ dữ liệu phân tích xu hướng dài hạn từ SQL Server 2022...</div>
+      </section>
+
       <!-- CONSOLE GÓI TIN JSON TRỰC TIẾP + XUẤT CSV -->
       <section class="card">
         <div class="card-head">

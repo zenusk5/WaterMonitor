@@ -154,6 +154,7 @@ function connectCloud(autoCfg = null) {
     let openedApp = false;
     const topicTelemetry = `farm/node${nodeId}/telemetry`;
     const topicStatus    = 'farm/gateway/status';
+    const topicTrend     = `farm/node${nodeId}/trend`;
 
     client.on('connect', () => {
       if (manualLogout) return;
@@ -167,8 +168,8 @@ function connectCloud(autoCfg = null) {
       }
       $('pillBroker').className = 'pill ok';
       $('pillBroker').textContent = '● Cloud WSS: Đã kết nối';
-      client.subscribe([topicTelemetry, topicStatus], { qos: 0 });
-      appendConsole('log-sys', `CONNECTED ${wsUrl} -> Subscribed ${topicTelemetry}, ${topicStatus}`);
+      client.subscribe([topicTelemetry, topicStatus, topicTrend], { qos: 0 });
+      appendConsole('log-sys', `CONNECTED ${wsUrl} -> Subscribed ${topicTelemetry}, ${topicStatus}, ${topicTrend}`);
     });
 
     client.on('error', (err) => {
@@ -202,6 +203,15 @@ function connectCloud(autoCfg = null) {
         appendConsole('log-sys', `LWT [${topic}] -> ${raw.toUpperCase()}`);
         if (!online) {
           setBanner('danger', '⚠ Gateway ESP8266 vừa mất kết nối (OFFLINE) — Kiểm tra nguồn USB 5V hoặc Wi-Fi nhà vườn!');
+        }
+        return;
+      }
+
+      if (topic === topicTrend) {
+        try {
+          handleLongTermTrend(JSON.parse(raw));
+        } catch (e) {
+          appendConsole('log-err', 'Lỗi parse Trend JSON: ' + e.message);
         }
         return;
       }
@@ -373,6 +383,57 @@ function handleTelemetry(d) {
   $('txtLastUpdate').textContent = `Cập nhật cuối: ${nowStr()}`;
   $('txtSampleCount').textContent = `Số mẫu phiên này: ${sessionRows.length}`;
   drawChart();
+}
+
+// ==================== 5B. HIỂN THỊ XU HƯỚNG DÀI HẠN & SO SÁNH CÙNG KHUNG GIỜ (AI TẦNG 2) ====================
+function handleLongTermTrend(r) {
+  if (!r || !r.comparison || !r.trends) return;
+  const c = r.comparison;
+  const t = r.trends;
+  const sign = (n) => (Number(n) > 0 ? `+${n}` : `${n}`);
+  const dirText = (d) => d === 'TANG' ? '↗ TĂNG' : (d === 'GIAM' ? '↘ GIẢM' : '━ ỔN ĐỊNH');
+  const dirColor = (d, goodDown = true) => {
+    if (d === 'ON_DINH') return 'var(--blue)';
+    return ((d === 'TANG' && goodDown) || (d === 'GIAM' && !goodDown)) ? 'var(--red)' : 'var(--green)';
+  };
+
+  const modeMap = {
+    same_hour_multi_day: 'Cùng khung giờ nhiều ngày',
+    daily_vs_prev_days: 'Hôm nay vs TB nhiều ngày',
+    equal_intraday_window: '2 khung bằng nhau trong ngày',
+    insufficient_data: 'Đang tích lũy mẫu',
+  };
+  $('trendModeBadge').className = 'pill ok';
+  $('trendModeBadge').textContent = `${modeMap[c.mode] || c.mode} • ${r.days_analyzed || 0} ngày`;
+  $('trendCompareLabel').textContent = `${c.label} (Cập nhật: ${nowStr()})`;
+
+  $('tTdsVal').textContent = `${dirText(t.tds.direction)} (${sign(c.delta_tds_ppm)} ppm)`;
+  $('tTdsVal').style.color = dirColor(t.tds.direction, true);
+  $('tTdsSub').textContent = `Kỳ này ${c.current.tds} vs Kỳ trước ${c.baseline.tds} ppm (${sign(c.delta_tds_pct)}%) • dốc ${sign(t.tds.slope)}${t.unit}`;
+
+  $('tTurbVal').textContent = `${dirText(t.turb.direction)} (${sign(c.delta_turb_ntu)} NTU)`;
+  $('tTurbVal').style.color = dirColor(t.turb.direction, true);
+  $('tTurbSub').textContent = `Kỳ này ${c.current.turb} vs Kỳ trước ${c.baseline.turb} NTU (${sign(c.delta_turb_pct)}%) • dốc ${sign(t.turb.slope)}${t.unit}`;
+
+  $('tWaterVal').textContent = `${dirText(t.water.direction)} (${sign(c.delta_water_pct)}%)`;
+  $('tWaterVal').style.color = dirColor(t.water.direction, false);
+  $('tWaterSub').textContent = `Kỳ này ${c.current.water}% vs Kỳ trước ${c.baseline.water}% • dốc ${sign(t.water.slope)}%${t.unit}`;
+
+  const bestEl = $('trendBestHour');
+  if (r.best_intake_hour) {
+    let bestTxt = `⭐ Khung giờ vàng lấy nước ngọt: ${r.best_intake_hour.window} (Mặn TB ${r.best_intake_hour.tds_avg_ppm} ppm • Đục TB ${r.best_intake_hour.turb_avg_ntu} NTU • Đạt chuẩn ${r.best_intake_hour.ok_pct}%)`;
+    if (r.worst_intake_hour) {
+      bestTxt += `  |  ⚠ Rủi ro cao nhất: ${r.worst_intake_hour.window} (${r.worst_intake_hour.tds_avg_ppm} ppm)`;
+    }
+    bestEl.textContent = bestTxt;
+    bestEl.style.display = 'block';
+  } else {
+    bestEl.style.display = 'none';
+  }
+
+  let recTxt = `💡 Khuyến nghị: ${r.recommendation_vi || ''}`;
+  if (t.eta_warning) recTxt += `  •  ⏳ ${t.eta_warning}`;
+  $('trendRec').textContent = recTxt;
 }
 
 // ==================== 6. GỬI LỆNH ĐIỀU KHIỂN ====================
