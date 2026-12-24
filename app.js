@@ -287,11 +287,12 @@ function handleTelemetry(d) {
   const levelMin = Number($('cfgLevelMin').value) || 35;
   const tdsLimit = Number($('cfgTdsMax').value) || 1000;
   const turbLimit = Number($('cfgTurbMax').value) || 300;
-  const highSalinity  = Boolean(d.high_salinity) || tds >= tdsLimit;
-  const highTurbidity = Boolean(d.high_turbidity) || turb >= turbLimit;
-  const waterLow      = Boolean(d.water_low) || (hasUltrasonic && waterPct <= 15);
-  const waterFull     = Boolean(d.water_full) || (hasUltrasonic && waterPct >= 95);
-  const lowBatt       = Boolean(d.low_batt) || (batt >= 5.0 && batt < 9.9);
+  // Ưu tiên cờ đã lọc debounce từ Node ESP32-S3 để xung nhiễu gai 1 mẫu không gây báo động đỏ giả trên Web!
+  const highSalinity  = (d.high_salinity  !== undefined) ? Boolean(d.high_salinity)  : (tds >= tdsLimit);
+  const highTurbidity = (d.high_turbidity !== undefined) ? Boolean(d.high_turbidity) : (turb >= turbLimit);
+  const waterLow      = (d.water_low      !== undefined) ? Boolean(d.water_low)      : (hasUltrasonic && waterPct <= 15);
+  const waterFull     = (d.water_full     !== undefined) ? Boolean(d.water_full)     : (hasUltrasonic && waterPct >= 95);
+  const lowBatt       = (d.low_batt       !== undefined) ? Boolean(d.low_batt)       : (batt >= 5.0 && batt < 9.9);
   const actuatorFault = Boolean(d.actuator_fault);
 
   $('pillGateway').className = 'pill ok';
