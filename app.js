@@ -5,6 +5,7 @@
 
 const STORAGE_SESSION_KEY = 'farmwater_b115_mqtt_session_v1';
 const STORAGE_THEME_KEY   = 'farmwater_b115_theme_v1';
+const NODE_STALE_TIMEOUT_MS = 90000; // Đồng bộ NODE_LINK_TIMEOUT_MS (90s) trên Gateway ESP8266
 
 let client = null;
 let cfg = { host: '', port: 8084, user: '', pass: '', nodeId: 1 };
@@ -12,6 +13,10 @@ let state = { pump: 0, valve: 0, auto: 0, gwOnline: false };
 let sessionRows = [];
 let lastRawJson = '';
 let manualLogout = false;
+let lastTelemetryRxMs = 0;
+let gwOnlineSinceMs = 0;
+let nodeStale = false;
+let nodeWatchdogTimer = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -115,6 +120,33 @@ function resetConnectButton() {
   $('btnConnect').textContent = 'KẾT NỐI TỚI TRANG TRẠI (WSS TLS)';
 }
 
+function checkNodeLinkHealth() {
+  if (!state.gwOnline) return;
+  const refMs = lastTelemetryRxMs > 0 ? lastTelemetryRxMs : gwOnlineSinceMs;
+  if (refMs <= 0) return;
+  if (Date.now() - refMs > NODE_STALE_TIMEOUT_MS) {
+    if (!nodeStale) {
+      nodeStale = true;
+      $('pillGateway').className = 'pill warn';
+      $('pillGateway').textContent = 'Gateway: ONLINE • Node MẤT SÓNG!';
+      setBanner('danger', '⚠ MẤT TÍN HIỆU TỪ NODE ESP32-S3 (>90 giây) — Gateway vẫn có Wi-Fi, kiểm tra Pin 3S hoặc sóng LoRa 433MHz ngoài ao!');
+      appendConsole('log-err', 'WATCHDOG: Quá 90s không nhận gói LoRa từ Node ESP32-S3 (kiểm tra Pin 3S / sóng LoRa)!');
+    }
+  }
+}
+
+function startNodeWatchdog() {
+  if (nodeWatchdogTimer) clearInterval(nodeWatchdogTimer);
+  nodeWatchdogTimer = setInterval(checkNodeLinkHealth, 5000);
+}
+
+function stopNodeWatchdog() {
+  if (nodeWatchdogTimer) {
+    clearInterval(nodeWatchdogTimer);
+    nodeWatchdogTimer = null;
+  }
+}
+
 // ==================== 4. KẾT NỐI & ĐĂNG XUẤT EMQX CLOUD ====================
 function connectCloud(autoCfg = null) {
   const host   = autoCfg ? autoCfg.host   : $('inHost').value.trim();
@@ -168,6 +200,7 @@ function connectCloud(autoCfg = null) {
       }
       $('pillBroker').className = 'pill ok';
       $('pillBroker').textContent = '● Cloud WSS: Đã kết nối';
+      startNodeWatchdog();
       client.subscribe([topicTelemetry, topicStatus, topicTrend], { qos: 0 });
       appendConsole('log-sys', `CONNECTED ${wsUrl} -> Subscribed ${topicTelemetry}, ${topicStatus}, ${topicTrend}`);
     });
@@ -198,12 +231,18 @@ function connectCloud(autoCfg = null) {
       if (topic === topicStatus) {
         const online = raw.toLowerCase() === 'online';
         state.gwOnline = online;
-        $('pillGateway').className = online ? 'pill ok' : 'pill err';
-        $('pillGateway').textContent = online ? 'Gateway ESP8266: ONLINE' : 'Gateway ESP8266: OFFLINE';
-        appendConsole('log-sys', `LWT [${topic}] -> ${raw.toUpperCase()}`);
-        if (!online) {
+        if (online) {
+          if (gwOnlineSinceMs === 0) gwOnlineSinceMs = Date.now();
+          $('pillGateway').className = nodeStale ? 'pill warn' : 'pill ok';
+          $('pillGateway').textContent = nodeStale ? 'Gateway: ONLINE • Node MẤT SÓNG!' : 'Gateway ESP8266: ONLINE';
+        } else {
+          gwOnlineSinceMs = 0;
+          nodeStale = false;
+          $('pillGateway').className = 'pill err';
+          $('pillGateway').textContent = 'Gateway ESP8266: OFFLINE';
           setBanner('danger', '⚠ Gateway ESP8266 vừa mất kết nối (OFFLINE) — Kiểm tra nguồn USB 5V hoặc Wi-Fi nhà vườn!');
         }
+        appendConsole('log-sys', `LWT [${topic}] -> ${raw.toUpperCase()}`);
         return;
       }
 
@@ -237,6 +276,7 @@ function logout() {
     return;
   }
   manualLogout = true;
+  stopNodeWatchdog();
   clearSavedSession();
   if (client) {
     client.end(true);
@@ -244,6 +284,9 @@ function logout() {
   }
   sessionRows = [];
   lastRawJson = '';
+  lastTelemetryRxMs = 0;
+  gwOnlineSinceMs = 0;
+  nodeStale = false;
   state = { pump: 0, valve: 0, auto: 0, gwOnline: false };
 
   $('appView').style.display = 'none';
@@ -282,6 +325,9 @@ function handleTelemetry(d) {
   state.valve = d.valve ? 1 : 0;
   state.auto = (d.auto || d.auto_mode) ? 1 : 0;
   state.gwOnline = true;
+  lastTelemetryRxMs = Date.now();
+  if (gwOnlineSinceMs === 0) gwOnlineSinceMs = lastTelemetryRxMs;
+  nodeStale = false;
 
   const hasUltrasonic = distCm > 0;
   const levelMin = Number($('cfgLevelMin').value) || 35;
@@ -488,7 +534,7 @@ function toggleAutoMode() {
 
 function applyThresholds() {
   sendCmd(3, state.pump, state.valve, state.auto);
-  alert('Đã gửi ngưỡng độ ẩm & khóa mặn mới xuống Node ESP32-S3!');
+  alert('Đã gửi ngưỡng mực nước, khóa mặn & khóa đục mới xuống Node ESP32-S3!');
 }
 
 // ==================== 7. BIỂU ĐỒ CANVAS SẮC NÉT (HiDPI) ====================
