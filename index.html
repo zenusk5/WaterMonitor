@@ -2,252 +2,954 @@
 <html lang="vi" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" id="metaThemeColor" content="#0b0f17" />
   <title>B115 • Quản Lý &amp; Sử Dụng Hiệu Quả Nguồn Nước (Nông Nghiệp Thông Minh)</title>
+  <meta name="description" content="Cổng giám sát và điều khiển từ xa nguồn nước nông nghiệp thông minh B115 qua EMQX Cloud MQTT WSS TLS." />
+
+  <!-- Pre-paint theme initialization to prevent FOUC / flash -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('farmwater_b115_theme_v1');
+        var theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('metaThemeColor');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f6fa' : '#0b0f17');
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
+  <a href="#mainContent" class="skip-link">Bỏ qua điều hướng, tới nội dung chính</a>
 
   <!-- ================= 1. ĐĂNG NHẬP KỸ THUẬT VIÊN ================= -->
-  <div id="loginView" class="login-wrap">
-    <div class="login-card">
-      <div class="login-top">
-        <span class="login-badge">💧 ĐỀ TÀI B115 • CỔNG KỸ THUẬT</span>
-        <button id="btnThemeLogin" class="btn btn-outline btn-icon" type="button" title="Đổi giao diện Sáng / Tối">☀️ Sáng</button>
+  <section id="loginView" class="login-shell" aria-label="Đăng nhập cổng kỹ thuật B115">
+    <div class="login-grid">
+      <div class="login-hero">
+        <div class="login-badge">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+          </svg>
+          <span>ĐỀ TÀI B115 • CỔNG KỸ THUẬT</span>
+        </div>
+
+        <h1 class="login-title">Phát Triển Giải Pháp Quản Lý &amp; Sử Dụng Hiệu Quả Nguồn Nước</h1>
+        <p class="login-lead">
+          Giám sát trực tuyến mực nước, độ mặn TDS, độ đục NTU và khóa liên động bảo vệ ao chứa nước ngọt nông nghiệp qua EMQX Cloud (WSS TLS 8084).
+        </p>
       </div>
 
-      <h1>Phát Triển Giải Pháp Quản Lý &amp; Sử Dụng Hiệu Quả Nguồn Nước</h1>
-      <p class="sub">Giám sát Ao hồ / Bể chứa nước ngọt nông nghiệp • Kết nối EMQX Cloud (WSS TLS 8084).</p>
+      <ul class="login-highlights" aria-label="Tính năng hệ thống">
+        <li>
+          <span class="hl-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+          </span>
+          <div>
+            <strong>Phân tách 4 không gian làm việc gọn gàng</strong>
+            <span>Tách riêng Tổng quan, Điều khiển &amp; An toàn, Phân tích AI và Nhật ký kỹ thuật — không rối mắt.</span>
+          </div>
+        </li>
+        <li>
+          <span class="hl-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
+            </svg>
+          </span>
+          <div>
+            <strong>5 lớp khóa bảo vệ liên động phần cứng</strong>
+            <span>Tự động ngắt bơm khi nhiễm mặn, quá đục, đầy tràn, pin yếu hoặc rủi ro tổ hợp Edge AI.</span>
+          </div>
+        </li>
+        <li>
+          <span class="hl-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" />
+            </svg>
+          </span>
+          <div>
+            <strong>AI 2 tầng &amp; Đối chiếu cùng khung giờ</strong>
+            <span>Phân tích biên trên ESP32-S3 kết hợp xu hướng nhiều ngày từ SQL Server 2022.</span>
+          </div>
+        </li>
+      </ul>
 
-      <div class="row2">
-        <div class="field">
-          <label for="inHost">EMQX Cloud Host</label>
-          <input id="inHost" type="text" value="w1ee1009.ala.asia-southeast1.emqxsl.com" />
+      <div class="login-card">
+        <div class="login-card-head">
+          <div>
+            <h2 class="login-card-title">Kết nối Broker MQTT</h2>
+            <p class="login-card-sub">Đăng nhập tài khoản EMQX Cloud hoặc dùng chế độ mô phỏng để trải nghiệm ngay.</p>
+          </div>
+          <button id="btnThemeLogin" class="btn btn-outline btn-theme" type="button" aria-label="Chuyển sang giao diện Sáng">
+            <span class="theme-icon" aria-hidden="true"></span>
+            <span class="theme-label">Sáng</span>
+          </button>
         </div>
-        <div class="field">
-          <label for="inPort">Cổng WSS</label>
-          <input id="inPort" type="number" value="8084" />
+
+        <div id="loginErrorSummary" class="error-summary" role="alert" tabindex="-1" hidden>
+          <div class="error-summary-head">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <strong id="loginErrorSummaryTitle">Không thể kết nối tới Cloud MQTT</strong>
+          </div>
+          <ul id="loginErrorList" class="error-summary-list"></ul>
         </div>
+
+        <form id="loginForm" novalidate>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="inHost">EMQX Cloud Host <span class="req" aria-hidden="true">*</span><span class="sr-only">(bắt buộc)</span></label>
+              <input id="inHost" name="host" type="text" value="w1ee1009.ala.asia-southeast1.emqxsl.com" autocomplete="url" spellcheck="false" required aria-describedby="errHost" />
+              <p id="errHost" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="inPort">Cổng WSS <span class="req" aria-hidden="true">*</span><span class="sr-only">(bắt buộc)</span></label>
+              <input id="inPort" name="port" type="number" inputmode="numeric" value="8084" min="1" max="65535" required aria-describedby="errPort" />
+              <p id="errPort" class="field-error" hidden></p>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="inUser">Tài khoản kỹ thuật <span class="req" aria-hidden="true">*</span><span class="sr-only">(bắt buộc)</span></label>
+              <input id="inUser" name="user" type="text" value="ZenusX" autocomplete="username" spellcheck="false" required aria-describedby="errUser" />
+              <p id="errUser" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="inNode">Mã trạm (Node) <span class="req" aria-hidden="true">*</span><span class="sr-only">(bắt buộc)</span></label>
+              <input id="inNode" name="nodeId" type="number" inputmode="numeric" value="1" min="1" max="999" required aria-describedby="errNode" />
+              <p id="errNode" class="field-error" hidden></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inPass">Mật khẩu Cloud MQTT <span class="req" aria-hidden="true">*</span><span class="sr-only">(bắt buộc)</span></label>
+            <div class="pass-wrap">
+              <input id="inPass" name="password" type="password" placeholder="Nhập mật khẩu tài khoản ZenusX..." autocomplete="current-password" required aria-describedby="errPass passHint" />
+              <button id="btnTogglePass" class="pass-toggle" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">
+                <svg class="ico-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="ico-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+              </button>
+            </div>
+            <p id="passHint" class="field-hint">Hỗ trợ dán mật khẩu (Paste) và trình quản lý mật khẩu trình duyệt.</p>
+            <p id="errPass" class="field-error" hidden></p>
+          </div>
+
+          <label class="check-row" for="chkRemember">
+            <input id="chkRemember" type="checkbox" checked />
+            <span>Ghi nhớ phiên đăng nhập trên trình duyệt này</span>
+          </label>
+
+          <div class="login-actions">
+            <button id="btnConnect" class="btn btn-primary btn-full" type="submit">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12h6" /><path d="m12 9 3 3-3 3" />
+              </svg>
+              <span id="btnConnectLabel">Kết nối tới trang trại (WSS TLS)</span>
+            </button>
+
+            <div class="login-sep" aria-hidden="true"><span>hoặc kiểm thử giao diện</span></div>
+
+            <button id="btnDemoMode" class="btn btn-outline btn-full" type="button">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 3 20 12 6 21 6 3" />
+              </svg>
+              <span>Mở chế độ Mô phỏng (Không cần Cloud MQTT)</span>
+            </button>
+          </div>
+        </form>
       </div>
-
-      <div class="row2">
-        <div class="field">
-          <label for="inUser">Tài khoản kỹ thuật (Username)</label>
-          <input id="inUser" type="text" value="ZenusX" />
-        </div>
-        <div class="field">
-          <label for="inNode">Mã trạm (Node)</label>
-          <input id="inNode" type="number" value="1" min="1" />
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="inPass">Mật khẩu Cloud MQTT (Password)</label>
-        <div class="pass-wrap">
-          <input id="inPass" type="password" placeholder="Nhập mật khẩu tài khoản ZenusX..." autocomplete="current-password" />
-          <button id="btnTogglePass" class="pass-toggle" type="button" title="Hiện / Ẩn mật khẩu">👁</button>
-        </div>
-      </div>
-
-      <label class="check-row">
-        <input id="chkRemember" type="checkbox" checked />
-        <span>Ghi nhớ đăng nhập (không cần nhập lại khi tải lại trang)</span>
-      </label>
-
-      <button id="btnConnect" class="btn btn-primary btn-full" type="button">KẾT NỐI TỚI TRANG TRẠI (WSS TLS)</button>
-      <div id="loginErr" class="login-err"></div>
     </div>
+  </section>
+
+  <!-- ================= 2. APP SHELL 4 TRANG CHUYÊN BIỆT ================= -->
+  <div id="appView" class="app-layout" hidden>
+    <!-- SIDEBAR TRÁI (DESKTOP >= 1024px) -->
+    <aside class="sidebar" aria-label="Điều hướng chính giữa các trang chức năng">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            <path d="M8.5 14.5a3.5 3.5 0 0 0 5 1.2" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="sidebar-brand-name">B115 HydroFarm</div>
+          <div class="sidebar-brand-sub">Nông nghiệp thông minh</div>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="Danh mục trang">
+        <button class="nav-item" type="button" data-route="overview" aria-current="page">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span class="nav-label">Tổng quan Ao/Bể</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="control">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span class="nav-label">Điều khiển &amp; Ngưỡng</span>
+          <span id="navBadgeLock" class="nav-badge nav-badge-danger" hidden>Khóa</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="analytics">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" />
+          </svg>
+          <span class="nav-label">Phân tích AI &amp; Lịch sử</span>
+        </button>
+
+        <button class="nav-item" type="button" data-route="console">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" />
+          </svg>
+          <span class="nav-label">Kỹ thuật &amp; Log</span>
+          <span id="navBadgeMsg" class="nav-badge nav-badge-neutral">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-node-card">
+          <div class="sidebar-node-row">
+            <span class="sidebar-node-lbl">Trạm đang nối</span>
+            <span id="sideNodeId" class="sidebar-node-val">Node #1</span>
+          </div>
+          <div class="sidebar-node-row">
+            <span class="sidebar-node-lbl">Chế độ chạy</span>
+            <span id="sideRunMode" class="sidebar-node-val">Tự động</span>
+          </div>
+          <div class="sidebar-node-row">
+            <span class="sidebar-node-lbl">Bơm / Van</span>
+            <span id="sideActuator" class="sidebar-node-val">TẮT / ĐÓNG</span>
+          </div>
+        </div>
+        <button id="btnLogoutSide" class="btn btn-logout btn-full" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span class="logout-text">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CỘT NỘI DUNG CHÍNH -->
+    <div class="content-shell">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="pageHeading" class="page-heading">Tổng quan Ao / Bể nước ngọt</h1>
+          <p id="pageSubheading" class="page-subheading">Theo dõi mực nước, chất lượng nước và diễn biến theo thời gian thực.</p>
+        </div>
+
+        <div class="topbar-status" role="region" aria-label="Trạng thái kết nối và mô phỏng">
+          <button id="btnSimToggleDrawer" class="pill pill-info pill-btn" type="button" aria-expanded="false" aria-controls="simDrawer" hidden>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3" />
+            </svg>
+            <span class="sim-btn-text">Kịch bản<span class="hide-xs"> mô phỏng</span></span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          <span id="pillBroker" class="pill pill-warn">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="pillBrokerText">Đang nối...</span>
+          </span>
+          <span id="pillGateway" class="pill pill-err">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="pillGatewayText">Gateway: Chờ</span>
+          </span>
+        </div>
+
+        <div class="topbar-actions" role="region" aria-label="Giao diện và tài khoản">
+          <button id="btnThemeApp" class="btn btn-outline btn-theme" type="button" aria-label="Chuyển sang giao diện Sáng">
+            <span class="theme-icon" aria-hidden="true"></span>
+            <span class="theme-label">Sáng</span>
+          </button>
+
+          <button id="btnLogoutTop" class="btn btn-logout btn-logout-mobile" type="button" aria-label="Đăng xuất">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span class="logout-text">Thoát</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dải chọn kịch bản mô phỏng (thu gọn mặc định để không làm rối đầu trang) -->
+      <section id="simDrawer" class="sim-drawer" aria-label="Chọn kịch bản dữ liệu mô phỏng" hidden>
+        <div class="sim-drawer-inner">
+          <div class="sim-drawer-head">
+            <span class="sim-drawer-title">Chế độ Mô phỏng ESP32-S3 — Thử nghiệm phản ứng khóa an toàn:</span>
+            <button id="btnSimPause" class="btn btn-outline btn-sm" type="button" aria-pressed="false">Tạm dừng phát mẫu</button>
+          </div>
+          <div class="chip-list" role="group" aria-label="Kịch bản cảm biến">
+            <button class="chip" type="button" data-scenario="normal" aria-pressed="true">Nước ngọt ổn định</button>
+            <button class="chip" type="button" data-scenario="salinity" aria-pressed="false">Xâm nhập mặn (TDS cao)</button>
+            <button class="chip" type="button" data-scenario="turbidity" aria-pressed="false">Nước quá đục (NTU cao)</button>
+            <button class="chip" type="button" data-scenario="low_water" aria-pressed="false">Ao sắp cạn đáy</button>
+            <button class="chip" type="button" data-scenario="fault" aria-pressed="false">Lỗi kẹt van / hỏng bơm</button>
+            <button class="chip" type="button" data-scenario="low_batt" aria-pressed="false">Pin 3S yếu (&lt;9.9V)</button>
+          </div>
+        </div>
+      </section>
+
+      <main id="mainContent" class="main-wrap" tabindex="-1">
+        <!-- Banner chẩn đoán tổng quan (xuất hiện gọn trên đầu không gian làm việc) -->
+        <div id="healthBanner" class="banner banner-warn" role="status" aria-live="polite">
+          <span id="healthBannerIcon" class="banner-ico" aria-hidden="true"></span>
+          <div class="banner-body">
+            <strong id="healthBannerTitle">Đang chờ tín hiệu từ trạm đo</strong>
+            <span id="healthBannerText">Đã kết nối Cloud MQTT — Đang chờ gói tin đầu tiên từ Gateway ESP8266...</span>
+          </div>
+          <button id="btnQuickGoControl" class="btn btn-outline btn-sm banner-cta" type="button" data-goto="control">
+            <span>Mở Điều khiển</span>
+          </button>
+        </div>
+
+        <!-- ================================================================
+             TRANG 1: TỔNG QUAN AO / BỂ (Cảm biến chính + Biểu đồ trực tuyến)
+             ================================================================ -->
+        <section id="page-overview" class="page-panel" aria-label="Trang Tổng quan Ao và Bể nước">
+          <div class="section-label-row">
+            <h2 class="section-kicker">Chỉ số cảm biến trực tiếp</h2>
+            <span id="txtLastUpdateTop" class="section-meta">Cập nhật: --:--:--</span>
+          </div>
+
+          <div class="grid-kpi">
+            <!-- KPI 1: Mực nước + Mặt cắt bể SVG -->
+            <article class="card kpi-card kpi-featured">
+              <div class="kpi-top">
+                <div>
+                  <h3 class="kpi-label">Mực nước Ao / Bể</h3>
+                  <div id="vWater" class="kpi-val kpi-val-water">--%</div>
+                </div>
+                <div class="tank-gauge" aria-hidden="true" title="Mô phỏng mặt cắt mực nước hiện tại">
+                  <svg width="52" height="62" viewBox="0 0 48 58" fill="none">
+                    <rect x="2" y="3" width="44" height="52" rx="9" class="tank-frame" stroke-width="2" />
+                    <clipPath id="tankClip">
+                      <rect x="4" y="5" width="40" height="48" rx="7" />
+                    </clipPath>
+                    <g clip-path="url(#tankClip)">
+                      <rect id="tankWaterRect" x="4" y="53" width="40" height="0" class="tank-fill" />
+                      <line id="tankThresholdLine" x1="4" y1="36" x2="44" y2="36" class="tank-threshold" stroke-width="1.6" stroke-dasharray="3 2" />
+                    </g>
+                  </svg>
+                </div>
+              </div>
+              <div class="meter" role="progressbar" aria-label="Tỷ lệ mực nước" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbWater">
+                <div id="mWater" class="meter-fill"></div>
+              </div>
+              <p id="sWater" class="kpi-sub">Chờ số liệu siêu âm &amp; xu hướng</p>
+            </article>
+
+            <!-- KPI 2: Độ mặn TDS -->
+            <article class="card kpi-card">
+              <div class="kpi-head">
+                <h3 class="kpi-label">Độ mặn TDS (GPIO 2)</h3>
+                <span class="kpi-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 2v7.31" /><path d="M14 9.3V2" /><path d="M8.5 2h7" />
+                    <path d="M14 9.3a6.5 6.5 0 1 1-4 0" /><path d="M5.52 16h12.96" />
+                  </svg>
+                </span>
+              </div>
+              <div id="vTds" class="kpi-val">--‰</div>
+              <div class="kpi-meta-row">
+                <span id="badgeTds" class="status-tag tag-neutral">Chờ mẫu</span>
+                <span id="sTdsLimit" class="kpi-limit">Khóa ≥ 1000 ppm</span>
+              </div>
+              <p id="sTds" class="kpi-sub">0 ppm • Chờ tín hiệu cảm biến</p>
+            </article>
+
+            <!-- KPI 3: Độ đục nước NTU -->
+            <article class="card kpi-card">
+              <div class="kpi-head">
+                <h3 class="kpi-label">Độ đục Nước (GPIO 1)</h3>
+                <span class="kpi-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                  </svg>
+                </span>
+              </div>
+              <div id="vTurb" class="kpi-val">-- NTU</div>
+              <div class="kpi-meta-row">
+                <span id="badgeTurb" class="status-tag tag-neutral">Chờ mẫu</span>
+                <span id="sTurbLimit" class="kpi-limit">Khóa ≥ 300 NTU</span>
+              </div>
+              <p id="sTurb" class="kpi-sub">Ngưỡng khóa đục: 300 NTU</p>
+            </article>
+
+            <!-- KPI 4: Pin 3S 18650 -->
+            <article class="card kpi-card">
+              <div class="kpi-head">
+                <h3 class="kpi-label">Pin 3S 18650 (GPIO 7)</h3>
+                <span class="kpi-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="18" height="10" rx="2" /><line x1="22" y1="10" x2="22" y2="14" />
+                    <line x1="6" y1="11" x2="6" y2="13" /><line x1="10" y1="11" x2="10" y2="13" />
+                  </svg>
+                </span>
+              </div>
+              <div id="vBatt" class="kpi-val">-- V</div>
+              <div class="meter" role="progressbar" aria-label="Dung lượng pin ước lượng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbBatt">
+                <div id="mBatt" class="meter-fill"></div>
+              </div>
+              <p id="sBatt" class="kpi-sub">Cảnh báo yếu &lt; 9.9V</p>
+            </article>
+
+            <!-- KPI 5: Sóng LoRa 433 MHz -->
+            <article class="card kpi-card">
+              <div class="kpi-head">
+                <h3 class="kpi-label">Sóng LoRa 433 MHz</h3>
+                <div id="signalBars" class="signal-bars" aria-hidden="true">
+                  <span class="sbar"></span><span class="sbar"></span><span class="sbar"></span><span class="sbar"></span>
+                </div>
+              </div>
+              <div id="vRssi" class="kpi-val">-- dBm</div>
+              <p id="sRssi" class="kpi-sub">SNR: -- dB • Chưa rõ chất lượng</p>
+            </article>
+
+            <!-- KPI 6: Chấp hành Bơm & Van -->
+            <article class="card kpi-card">
+              <div class="kpi-head">
+                <h3 class="kpi-label">Trạng thái Chấp hành</h3>
+                <span class="kpi-ico" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </span>
+              </div>
+              <div class="actuator-pills" id="vActuator">
+                <span id="tagPump" class="act-chip act-off">Bơm: TẮT</span>
+                <span id="tagValve" class="act-chip act-off">Van: ĐÓNG</span>
+              </div>
+              <p id="sActuator" class="kpi-sub">Chế độ: Chờ cập nhật</p>
+            </article>
+          </div>
+
+          <!-- Biểu đồ Real-Time rộng rãi, thoáng mắt -->
+          <div class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Diễn biến nguồn nước theo thời gian thực</h2>
+                <p class="card-subtitle">Chạm, di chuột hoặc dùng phím mũi tên trái/phải để tra cứu chính xác từng mẫu.</p>
+              </div>
+              <div class="chart-actions">
+                <button id="btnToggleTable" class="btn btn-outline btn-sm" type="button" aria-pressed="false" aria-controls="chartTableWrap">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <line x1="3" y1="9" x2="21" y2="9" /><line x1="3" y1="15" x2="21" y2="15" /><line x1="9" y1="3" x2="9" y2="21" />
+                  </svg>
+                  <span>Xem dạng bảng</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="legend-bar" role="group" aria-label="Bật hoặc tắt đường biểu diễn">
+              <button class="legend-btn" type="button" data-series="water" aria-pressed="true">
+                <span class="swatch swatch-water" aria-hidden="true"></span>
+                <span>Mực nước (%)</span>
+              </button>
+              <button class="legend-btn" type="button" data-series="turb" aria-pressed="true">
+                <span class="swatch swatch-turb" aria-hidden="true"></span>
+                <span>Độ đục (NTU ÷ 10)</span>
+              </button>
+              <button class="legend-btn" type="button" data-series="tds" aria-pressed="true">
+                <span class="swatch swatch-tds" aria-hidden="true"></span>
+                <span>Độ mặn (‰ × 20)</span>
+              </button>
+              <span class="legend-ref">
+                <span class="swatch swatch-ref" aria-hidden="true"></span>
+                <span id="legendThreshText">Ngưỡng bơm (35%)</span>
+              </span>
+            </div>
+
+            <div id="chartViewWrap" class="chart-wrap">
+              <canvas id="chartCanvas" tabindex="0" role="img" aria-label="Biểu đồ đường theo dõi mực nước, độ đục và độ mặn theo thời gian thực. Dùng phím mũi tên trái phải để đọc từng điểm."></canvas>
+              <div id="chartTooltip" class="chart-tooltip" role="status" aria-live="polite" hidden></div>
+            </div>
+
+            <div id="chartTableWrap" class="table-wrap" hidden>
+              <table class="data-table">
+                <caption class="sr-only">Bảng số liệu 12 mẫu đo gần nhất trong phiên</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Thời gian</th>
+                    <th scope="col" class="num">Mực nước</th>
+                    <th scope="col" class="num">Độ mặn</th>
+                    <th scope="col" class="num">Độ đục</th>
+                    <th scope="col" class="num">Pin 3S</th>
+                    <th scope="col">Chấp hành</th>
+                  </tr>
+                </thead>
+                <tbody id="chartTableBody">
+                  <tr><td colspan="6" class="empty-cell">Chưa có mẫu đo nào trong phiên.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="chart-foot">
+              <span id="txtLastUpdate">Cập nhật cuối: --:--:--</span>
+              <span id="txtSampleCount">Số mẫu phiên này: 0</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TRANG 2: ĐIỀU KHIỂN & NGƯỠNG AN TOÀN
+             ================================================================ -->
+        <section id="page-control" class="page-panel" aria-label="Trang Điều khiển và Cấu hình ngưỡng" hidden>
+          <!-- Tóm tắt bối cảnh tức thì trước khi ra lệnh -->
+          <div class="context-strip">
+            <div class="ctx-item">
+              <span class="ctx-lbl">Mực nước</span>
+              <strong id="ctxWater" class="ctx-val">--%</strong>
+            </div>
+            <div class="ctx-item">
+              <span class="ctx-lbl">Độ mặn TDS</span>
+              <strong id="ctxTds" class="ctx-val">-- ppm</strong>
+            </div>
+            <div class="ctx-item">
+              <span class="ctx-lbl">Độ đục</span>
+              <strong id="ctxTurb" class="ctx-val">-- NTU</strong>
+            </div>
+            <div class="ctx-item">
+              <span class="ctx-lbl">Chấp hành</span>
+              <strong id="ctxActuator" class="ctx-val">Bơm TẮT • Van ĐÓNG</strong>
+            </div>
+          </div>
+
+          <!-- 5 lớp khóa liên động an toàn trình bày rõ ràng -->
+          <div class="card interlock-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">5 lớp khóa an toàn liên động (Hardware Interlocks)</h2>
+                <p class="card-subtitle">Mọi lệnh mở van hoặc bật bơm chỉ được phép thực thi khi cả 5 điều kiện an toàn đều đạt.</p>
+              </div>
+              <span id="interlockOverallPill" class="pill pill-ok">Sẵn sàng vận hành</span>
+            </div>
+            <div class="interlock-grid">
+              <div id="ilkCardSalinity" class="ilk-tile ilk-neutral">
+                <div class="ilk-tile-top"><span class="ilk-dot" aria-hidden="true"></span><strong>Khóa Độ mặn</strong></div>
+                <p id="ilkDescSalinity" class="ilk-tile-desc">Đạt chuẩn nước ngọt</p>
+              </div>
+              <div id="ilkCardTurbidity" class="ilk-tile ilk-neutral">
+                <div class="ilk-tile-top"><span class="ilk-dot" aria-hidden="true"></span><strong>Khóa Độ đục</strong></div>
+                <p id="ilkDescTurbidity" class="ilk-tile-desc">Nước trong, cho phép bơm</p>
+              </div>
+              <div id="ilkCardAi" class="ilk-tile ilk-neutral">
+                <div class="ilk-tile-top"><span class="ilk-dot" aria-hidden="true"></span><strong>Edge AI Tầng 1</strong></div>
+                <p id="ilkDescAi" class="ilk-tile-desc">Không có rủi ro tổ hợp</p>
+              </div>
+              <div id="ilkCardOverflow" class="ilk-tile ilk-neutral">
+                <div class="ilk-tile-top"><span class="ilk-dot" aria-hidden="true"></span><strong>Chống tràn bể</strong></div>
+                <p id="ilkDescOverflow" class="ilk-tile-desc">Còn dung tích chứa</p>
+              </div>
+              <div id="ilkCardBattery" class="ilk-tile ilk-neutral">
+                <div class="ilk-tile-top"><span class="ilk-dot" aria-hidden="true"></span><strong>Nguồn Pin 3S</strong></div>
+                <p id="ilkDescBattery" class="ilk-tile-desc">Điện áp ổn định</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hai cột: Vận hành Bơm/Van + Cài đặt Ngưỡng -->
+          <div class="grid-two-col">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Vận hành Máy bơm &amp; Van điện từ</h2>
+                  <p class="card-subtitle">Hỗ trợ khóa liên động Van mở trước 300ms / Bơm tắt trước 300ms chống búa nước.</p>
+                </div>
+              </div>
+
+              <div id="ctrlAlert" class="inline-alert" role="alert" hidden>
+                <span id="ctrlAlertMsg"></span>
+                <button id="btnDismissCtrlAlert" class="btn-dismiss" type="button" aria-label="Đóng thông báo lỗi điều khiển">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="ctrl-grid">
+                <button id="btnStartBoth" class="btn btn-green" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="6 3 20 12 6 21 6 3" />
+                  </svg>
+                  <span>Bật Bơm + Mở Van</span>
+                </button>
+                <button id="btnStopEmergency" class="btn btn-red" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="4" width="16" height="16" rx="2" />
+                  </svg>
+                  <span>Ngắt Khẩn Cấp</span>
+                </button>
+                <button id="btnPumpOnly" class="btn btn-outline" type="button">Test riêng Máy Bơm</button>
+                <button id="btnValveOnly" class="btn btn-outline" type="button">Test riêng Van Điện</button>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="mode-switch-box">
+                <div>
+                  <h3 class="section-sub">Chế độ điều tiết tự động</h3>
+                  <p class="card-subtitle">Khi bật, Node ESP32-S3 tự quyết định bơm theo ngưỡng mực nước và chất lượng nước.</p>
+                </div>
+                <button id="btnToggleAuto" class="btn btn-primary btn-full" type="button" aria-pressed="false">
+                  Chế độ: TỰ ĐỘNG (Bấm để tắt)
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <form id="thresholdForm" novalidate>
+                <div class="card-head">
+                  <div>
+                    <h2 class="card-title">Cấu hình ngưỡng tự động (ESP32-S3)</h2>
+                    <p class="card-subtitle">Đồng bộ 4 chiều xuống ESP32-S3, App Android &amp; SQL Server qua <code>command</code> + <code>config</code>.</p>
+                  </div>
+                  <span id="threshDirtyBadge" class="dirty-tag" hidden>Chưa gửi</span>
+                </div>
+
+                <div id="threshErrorSummary" class="error-summary error-summary-sm" role="alert" tabindex="-1" hidden>
+                  <strong class="error-summary-sm-title">Kiểm tra lại các ngưỡng vừa nhập:</strong>
+                  <ul id="threshErrorList" class="error-summary-list"></ul>
+                </div>
+
+                <div class="thresh-stack">
+                  <div class="field">
+                    <label for="cfgLevelMin">Mực nước bắt đầu bơm (%)</label>
+                    <input id="cfgLevelMin" name="levelMin" type="number" inputmode="numeric" value="35" min="10" max="75" aria-describedby="hintLevelMin errLevelMin" />
+                    <p id="hintLevelMin" class="field-hint-xs">Khoảng hợp lệ: 10% – 75% (mặc định 35%)</p>
+                    <p id="errLevelMin" class="field-error" hidden></p>
+                  </div>
+                  <div class="field">
+                    <label for="cfgTdsMax">Ngưỡng khóa nhiễm mặn (ppm)</label>
+                    <input id="cfgTdsMax" name="tdsMax" type="number" inputmode="numeric" value="1000" min="200" max="5000" aria-describedby="hintTdsMax errTdsMax" />
+                    <p id="hintTdsMax" class="field-hint-xs">Khoảng hợp lệ: 200 – 5000 ppm (1000 ppm ≈ 1.0‰)</p>
+                    <p id="errTdsMax" class="field-error" hidden></p>
+                  </div>
+                  <div class="field">
+                    <label for="cfgTurbMax">Ngưỡng khóa nước quá đục (NTU)</label>
+                    <input id="cfgTurbMax" name="turbMax" type="number" inputmode="numeric" value="300" min="50" max="2000" aria-describedby="hintTurbMax errTurbMax" />
+                    <p id="hintTurbMax" class="field-hint-xs">Khoảng hợp lệ: 50 – 2000 NTU (mặc định 300 NTU)</p>
+                    <p id="errTurbMax" class="field-error" hidden></p>
+                  </div>
+                </div>
+
+                <button id="btnApplyThresholds" class="btn btn-primary btn-full" type="submit">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 2 11 13" /><path d="m22 2-7 20-4-9-9-4Z" />
+                  </svg>
+                  <span>Gửi ngưỡng xuống Node ESP32-S3</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TRANG 3: PHÂN TÍCH AI & LỊCH SỬ PHIÊN ĐO
+             ================================================================ -->
+        <section id="page-analytics" class="page-panel" aria-label="Trang Phân tích AI và Lịch sử phiên đo" hidden>
+          <!-- AI Tầng 1 (Edge AI trên ESP32-S3) + Thống kê phiên -->
+          <div class="grid-two-col">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">AI Tầng 1 — Phán đoán biên (ESP32-S3)</h2>
+                  <p class="card-subtitle">Phát hiện rủi ro tổ hợp ngay tại vi điều khiển ngoài ao, phản ứng tức thì.</p>
+                </div>
+                <span id="edgeAiBadge" class="status-tag tag-neutral">Chờ tín hiệu</span>
+              </div>
+              <div class="ai-meter-row">
+                <div>
+                  <div class="ai-class-lbl">Trạng thái phân loại hiện tại</div>
+                  <div id="edgeAiLabel" class="ai-class-val">--</div>
+                </div>
+                <div class="ai-conf-box">
+                  <div class="ai-class-lbl">Độ tin cậy</div>
+                  <div id="edgeAiConf" class="ai-conf-val">--%</div>
+                </div>
+              </div>
+              <div class="meter" role="progressbar" aria-label="Độ tin cậy Edge AI" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbEdgeAi">
+                <div id="mEdgeAi" class="meter-fill"></div>
+              </div>
+              <p id="edgeAiNote" class="kpi-sub">Đang chờ dữ liệu phân loại từ gói tin Telemetry.</p>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Tóm tắt thống kê phiên đo hiện tại</h2>
+                  <p id="statSampleMeta" class="card-subtitle">Tính tự động từ 0 mẫu đo đã ghi nhận.</p>
+                </div>
+                <button id="btnExportCsvAnalytics" class="btn btn-primary btn-sm" type="button">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Xuất Excel (.csv)</span>
+                </button>
+              </div>
+              <div class="stats-mini-grid">
+                <div class="stat-mini">
+                  <span class="stat-mini-lbl">Mực nước (Min / Max)</span>
+                  <strong id="statWaterRange" class="stat-mini-val">--% / --%</strong>
+                </div>
+                <div class="stat-mini">
+                  <span class="stat-mini-lbl">Độ mặn TB / Đỉnh</span>
+                  <strong id="statTdsPeak" class="stat-mini-val">-- / -- ppm</strong>
+                </div>
+                <div class="stat-mini">
+                  <span class="stat-mini-lbl">Độ đục TB / Đỉnh</span>
+                  <strong id="statTurbPeak" class="stat-mini-val">-- / -- NTU</strong>
+                </div>
+                <div class="stat-mini">
+                  <span class="stat-mini-lbl">Pin 3S thấp nhất</span>
+                  <strong id="statBattMin" class="stat-mini-val">-- V</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Tầng 2 (SQL Server 2022) -->
+          <div class="card trend-section">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">AI Tầng 2 — Xu hướng dài hạn &amp; So sánh cùng khung giờ (SQL Server 2022)</h2>
+                <p id="trendCompareLabel" class="card-subtitle">
+                  Chạy <code>node server.js</code> để máy chủ SQL Server 2022 tự phân tích so sánh cùng khung giờ nhiều ngày và đẩy xu hướng lên Cloud.
+                </p>
+              </div>
+              <span id="trendModeBadge" class="pill">Chờ máy chủ SQL đồng bộ...</span>
+            </div>
+
+            <div class="trend-grid">
+              <div class="trend-box">
+                <h3 class="trend-box-lbl">Xu hướng Độ mặn (TDS)</h3>
+                <div id="tTdsVal" class="trend-box-val">--</div>
+                <p id="tTdsSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</p>
+              </div>
+              <div class="trend-box">
+                <h3 class="trend-box-lbl">Xu hướng Độ đục (NTU)</h3>
+                <div id="tTurbVal" class="trend-box-val">--</div>
+                <p id="tTurbSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</p>
+              </div>
+              <div class="trend-box">
+                <h3 class="trend-box-lbl">Xu hướng Mực nước Ao / Bể</h3>
+                <div id="tWaterVal" class="trend-box-val">--</div>
+                <p id="tWaterSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</p>
+              </div>
+            </div>
+
+            <div id="trendBestHour" class="trend-best" hidden></div>
+            <div id="trendRec" class="trend-rec">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                <path d="M9 18h6" /><path d="M10 22h4" />
+              </svg>
+              <span id="trendRecText">Chờ dữ liệu phân tích xu hướng dài hạn từ SQL Server 2022...</span>
+            </div>
+          </div>
+
+          <!-- Bảng lịch sử phiên đo chi tiết -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Lịch sử mẫu đo gần nhất trong phiên</h2>
+                <p class="card-subtitle">Hiển thị tối đa 25 bản ghi mới nhất (xuất CSV để lấy toàn bộ tới 1.000 mẫu).</p>
+              </div>
+            </div>
+            <div class="table-wrap table-wrap-tall">
+              <table class="data-table">
+                <caption class="sr-only">Lịch sử chi tiết các mẫu cảm biến đã nhận</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Thời gian</th>
+                    <th scope="col" class="num">Mực nước</th>
+                    <th scope="col" class="num">Độ mặn</th>
+                    <th scope="col" class="num">Độ đục</th>
+                    <th scope="col" class="num">Pin 3S</th>
+                    <th scope="col" class="num">RSSI</th>
+                    <th scope="col">Edge AI</th>
+                    <th scope="col">Chấp hành</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                  <tr><td colspan="8" class="empty-cell">Chưa có mẫu đo nào trong phiên.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TRANG 4: KỸ THUẬT, KẾT NỐI & CONSOLE JSON
+             ================================================================ -->
+        <section id="page-console" class="page-panel" aria-label="Trang Kỹ thuật và Nhật ký gói tin JSON" hidden>
+          <!-- Thông tin kết nối kỹ thuật -->
+          <div class="card tech-meta-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Thông tin đường truyền MQTT &amp; Watchdog</h2>
+                <p class="card-subtitle">Giám sát trạng thái Broker EMQX Cloud, Gateway ESP8266 (LWT) và Node ESP32-S3 (LoRa 433 MHz).</p>
+              </div>
+              <span id="pillMsg" class="pill pill-mono" role="status" aria-atomic="true">Gói #0</span>
+            </div>
+            <dl class="meta-dl">
+              <div class="meta-dl-item">
+                <dt>Endpoint kết nối</dt>
+                <dd id="hdrBrokerInfo" class="mono-wrap">wss://w1ee1009.ala.asia-southeast1.emqxsl.com:8084/mqtt</dd>
+              </div>
+              <div class="meta-dl-item">
+                <dt>Topic Telemetry</dt>
+                <dd id="techTopicTel" class="mono-wrap">farm/node1/telemetry</dd>
+              </div>
+              <div class="meta-dl-item">
+                <dt>Topic Lệnh điều khiển</dt>
+                <dd id="techTopicCmd" class="mono-wrap">farm/node1/command</dd>
+              </div>
+              <div class="meta-dl-item">
+                <dt>Topic Cấu hình (4 chiều)</dt>
+                <dd id="techTopicCfg" class="mono-wrap">farm/node1/config</dd>
+              </div>
+              <div class="meta-dl-item">
+                <dt>Topic Xu hướng AI Tầng 2</dt>
+                <dd id="techTopicTrend" class="mono-wrap">farm/node1/trend</dd>
+              </div>
+              <div class="meta-dl-item">
+                <dt>Watchdog mất sóng Node</dt>
+                <dd>90 giây (đồng bộ Gateway ESP8266)</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Console JSON Live -->
+          <div class="card console-section">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Console gói tin kỹ thuật (Live JSON Packets)</h2>
+                <p class="card-subtitle">Lưu tối đa 300 dòng gần nhất trong bộ nhớ phiên, lọc theo luồng RX/TX/Hệ thống/Lỗi.</p>
+              </div>
+              <div class="toolbar">
+                <button id="btnExportCsv" class="btn btn-primary btn-sm" type="button">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Xuất CSV</span>
+                </button>
+                <button id="btnCopyJson" class="btn btn-outline btn-sm" type="button">Copy JSON cuối</button>
+                <button id="btnPauseConsole" class="btn btn-outline btn-sm" type="button" aria-pressed="false">Tạm dừng cuộn</button>
+                <button id="btnClearConsole" class="btn btn-outline btn-sm" type="button">Xóa Console</button>
+              </div>
+            </div>
+
+            <div class="console-filters">
+              <div class="chip-list" role="group" aria-label="Lọc theo loại gói tin">
+                <button class="chip" type="button" data-log-filter="all" aria-pressed="true">Tất cả</button>
+                <button class="chip" type="button" data-log-filter="log-rx" aria-pressed="false">RX (Nhận)</button>
+                <button class="chip" type="button" data-log-filter="log-tx" aria-pressed="false">TX (Lệnh)</button>
+                <button class="chip" type="button" data-log-filter="log-sys" aria-pressed="false">Hệ thống</button>
+                <button class="chip" type="button" data-log-filter="log-err" aria-pressed="false">Lỗi</button>
+              </div>
+              <div class="console-search-wrap">
+                <label for="inConsoleSearch" class="sr-only">Tìm kiếm trong console gói tin</label>
+                <input id="inConsoleSearch" type="search" placeholder="Lọc từ khóa (vd: tds_ppm, LWT, command)..." />
+              </div>
+            </div>
+
+            <div id="consoleBox" class="console-box" role="log" aria-live="off" aria-label="Nhật ký gói tin JSON"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- THANH ĐIỀU HƯỚNG DƯỚI ĐÁY (MOBILE / TABLET < 1024px) -->
+    <nav class="bottom-nav" aria-label="Điều hướng nhanh trên thiết bị di động">
+      <button class="bnav-item" type="button" data-route="overview" aria-current="page">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <span>Tổng quan</span>
+      </button>
+      <button class="bnav-item" type="button" data-route="control">
+        <span class="bnav-ico-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
+          </svg>
+          <span id="bnavBadgeLock" class="bnav-dot" aria-hidden="true" hidden></span>
+        </span>
+        <span>Điều khiển</span>
+      </button>
+      <button class="bnav-item" type="button" data-route="analytics">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" />
+        </svg>
+        <span>Phân tích</span>
+      </button>
+      <button class="bnav-item" type="button" data-route="console">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" />
+        </svg>
+        <span>Kỹ thuật</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- ================= 2. BẢNG ĐIỀU KHIỂN KỸ THUẬT ================= -->
-  <div id="appView">
-    <header>
-      <div class="brand-wrap">
-        <div class="brand-icon">💧</div>
-        <div class="brand">
-          <h2>B115 • Quản Lý &amp; Sử Dụng Hiệu Quả Nguồn Nước Trong Nông Nghiệp Thông Minh</h2>
-          <small id="hdrBrokerInfo">wss://w1ee1009.ala.asia-southeast1.emqxsl.com:8084/mqtt</small>
+  <!-- ================= 3. HỘP THOẠI XÁC NHẬN CHUẨN WCAG (<dialog>) ================= -->
+  <dialog id="confirmDialog" class="modal-dialog" aria-labelledby="confirmDialogTitle" aria-describedby="confirmDialogDesc">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div id="confirmDialogIcon" class="modal-ico" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
         </div>
+        <h2 id="confirmDialogTitle" class="modal-title">Xác nhận thao tác</h2>
       </div>
-
-      <div class="status-group">
-        <span id="pillBroker" class="pill warn">● Đang nối Cloud...</span>
-        <span id="pillGateway" class="pill err">Gateway ESP8266: CHỜ TÍN HIỆU</span>
-        <span id="pillMsg" class="pill">Gói #0</span>
-        <button id="btnThemeApp" class="btn btn-outline btn-icon" type="button" title="Đổi giao diện Sáng / Tối">☀️ Sáng</button>
-        <button id="btnLogout" class="btn btn-logout" type="button">⎋ Đăng xuất</button>
+      <p id="confirmDialogDesc" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button id="btnDialogCancel" class="btn btn-outline" type="button">Giữ nguyên</button>
+        <button id="btnDialogConfirm" class="btn btn-primary" type="button">Tiếp tục</button>
       </div>
-    </header>
+    </div>
+  </dialog>
 
-    <main>
-      <div id="healthBanner" class="banner warn">
-        ⏳ Đã kết nối Cloud MQTT — Đang chờ gói tin đầu tiên từ Gateway ESP8266...
-      </div>
-
-      <!-- 6 THẺ THÔNG SỐ GIÁM SÁT AO / BỂ CHỨA NƯỚC NGỌT -->
-      <section class="grid-kpi">
-        <div class="card kpi-card">
-          <div class="kpi-head">
-            <span class="kpi-label">Mực nước Ao/Bể (Siêu âm)</span>
-            <span class="kpi-ico">🌊</span>
-          </div>
-          <div id="vWater" class="kpi-val" style="color:var(--blue)">--%</div>
-          <div class="meter"><div id="mWater" class="meter-fill"></div></div>
-          <div id="sWater" class="kpi-sub">Chờ số liệu khoảng cách &amp; xu hướng</div>
-        </div>
-
-        <div class="card kpi-card">
-          <div class="kpi-head">
-            <span class="kpi-label">Độ mặn TDS (GPIO 5)</span>
-            <span class="kpi-ico">🧪</span>
-          </div>
-          <div id="vTds" class="kpi-val">--‰</div>
-          <div id="sTds" class="kpi-sub">0 ppm • Ngưỡng khóa: 1000 ppm</div>
-        </div>
-
-        <div class="card kpi-card">
-          <div class="kpi-head">
-            <span class="kpi-label">Độ đục Nước (GPIO 4)</span>
-            <span class="kpi-ico">💧</span>
-          </div>
-          <div id="vTurb" class="kpi-val" style="color:var(--amber)">-- NTU</div>
-          <div id="sTurb" class="kpi-sub">Ngưỡng khóa đục: 300 NTU</div>
-        </div>
-
-        <div class="card kpi-card">
-          <div class="kpi-head">
-            <span class="kpi-label">Pin 3S 18650 (GPIO 7)</span>
-            <span class="kpi-ico">🔋</span>
-          </div>
-          <div id="vBatt" class="kpi-val">-- V</div>
-          <div class="meter"><div id="mBatt" class="meter-fill"></div></div>
-          <div id="sBatt" class="kpi-sub">Cảnh báo yếu &lt; 9.9V</div>
-        </div>
-
-        <div class="card kpi-card">
-          <div class="kpi-head">
-            <span class="kpi-label">Sóng LoRa 433 MHz</span>
-            <span class="kpi-ico">📡</span>
-          </div>
-          <div id="vRssi" class="kpi-val">-- dBm</div>
-          <div id="sRssi" class="kpi-sub">SNR: -- dB</div>
-        </div>
-
-        <div class="card kpi-card">
-          <div class="kpi-head">
-            <span class="kpi-label">Trạng thái Chấp hành</span>
-            <span class="kpi-ico">⚙️</span>
-          </div>
-          <div id="vActuator" class="kpi-val" style="font-size:19px; padding-top:4px;">BƠM: TẮT • VAN: ĐÓNG</div>
-          <div id="sActuator" class="kpi-sub">Chế độ: Chờ cập nhật</div>
-        </div>
-      </section>
-
-      <!-- BIỂU ĐỒ + ĐIỀU KHIỂN CHẨN ĐOÁN -->
-      <section class="grid-main">
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">BIỂU ĐỒ GIÁM SÁT NGUỒN NƯỚC AO/BỂ (REAL-TIME)</span>
-            <div class="legend">
-              <b style="color:#38bdf8;">━ Mực nước (%)</b>
-              <b style="color:#f59e0b;">┅ Độ đục (NTU÷10)</b>
-              <b style="color:#ef4444;">━ Độ mặn (‰×20)</b>
-            </div>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="chartCanvas"></canvas>
-          </div>
-          <div class="chart-foot">
-            <span id="txtLastUpdate">Cập nhật cuối: --:--:--</span>
-            <span id="txtSampleCount">Số mẫu phiên này: 0</span>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <span class="card-title">CHẨN ĐOÁN &amp; HỖ TRỢ TỪ XA</span>
-          </div>
-
-          <div class="ctrl-grid">
-            <button class="btn btn-green" type="button" onclick="sendCmd(1, 1, 1, 0)">▶ Bật Bơm + Mở Van</button>
-            <button class="btn btn-red" type="button" onclick="sendCmd(1, 0, 0, 0)">■ Ngắt Khẩn Cấp</button>
-            <button class="btn btn-outline" type="button" onclick="togglePumpOnly()">Test riêng Máy Bơm</button>
-            <button class="btn btn-outline" type="button" onclick="toggleValveOnly()">Test riêng Van Điện</button>
-          </div>
-
-          <div style="margin-bottom:10px;">
-            <button id="btnToggleAuto" class="btn btn-primary btn-full" type="button" onclick="toggleAutoMode()">Chuyển chế độ: TỰ ĐỘNG</button>
-          </div>
-
-          <div class="divider"></div>
-          <div class="section-sub">Cập nhật ngưỡng quản lý nguồn nước cho Node ESP32-S3:</div>
-          <div class="thresh-row">
-            <div class="field" style="margin-bottom:0;">
-              <label for="cfgLevelMin">Mực bơm (%)</label>
-              <input id="cfgLevelMin" type="number" value="35" min="10" max="75" />
-            </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="cfgTdsMax">Khóa mặn (ppm)</label>
-              <input id="cfgTdsMax" type="number" value="1000" min="200" max="5000" />
-            </div>
-            <div class="field" style="margin-bottom:0;">
-              <label for="cfgTurbMax">Khóa đục (NTU)</label>
-              <input id="cfgTurbMax" type="number" value="300" min="50" max="2000" />
-            </div>
-          </div>
-          <button class="btn btn-outline btn-full" type="button" onclick="applyThresholds()">Gửi ngưỡng xuống Node ESP32-S3</button>
-        </div>
-      </section>
-
-      <!-- PHÂN TÍCH XU HƯỚNG DÀI HẠN & SO SÁNH CÙNG KHUNG GIỜ (AI TẦNG 2 — SQL SERVER) -->
-      <section class="card trend-section">
-        <div class="card-head">
-          <span class="card-title">📈 PHÂN TÍCH XU HƯỚNG DÀI HẠN &amp; SO SÁNH CÙNG KHUNG GIỜ (AI TẦNG 2)</span>
-          <span id="trendModeBadge" class="pill">Chờ máy chủ SQL đồng bộ...</span>
-        </div>
-
-        <div id="trendCompareLabel" class="trend-sub">
-          Chạy <code>node server.js</code> để máy chủ SQL Server 2022 tự phân tích so sánh cùng khung giờ nhiều ngày &amp; đẩy xu hướng lên Cloud.
-        </div>
-
-        <div class="trend-grid">
-          <div class="trend-box">
-            <div class="trend-box-lbl">Xu hướng Độ mặn (TDS)</div>
-            <div id="tTdsVal" class="trend-box-val">--</div>
-            <div id="tTdsSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</div>
-          </div>
-          <div class="trend-box">
-            <div class="trend-box-lbl">Xu hướng Độ đục (NTU)</div>
-            <div id="tTurbVal" class="trend-box-val">--</div>
-            <div id="tTurbSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</div>
-          </div>
-          <div class="trend-box">
-            <div class="trend-box-lbl">Xu hướng Mực nước Ao/Bể</div>
-            <div id="tWaterVal" class="trend-box-val">--</div>
-            <div id="tWaterSub" class="trend-box-sub">So sánh kỳ này vs kỳ đối chiếu</div>
-          </div>
-        </div>
-
-        <div id="trendBestHour" class="trend-best" style="display:none;"></div>
-        <div id="trendRec" class="trend-rec">💡 Chờ dữ liệu phân tích xu hướng dài hạn từ SQL Server 2022...</div>
-      </section>
-
-      <!-- CONSOLE GÓI TIN JSON TRỰC TIẾP + XUẤT CSV -->
-      <section class="card">
-        <div class="card-head">
-          <span class="card-title">CONSOLE GÓI TIN KỸ THUẬT (LIVE JSON PACKETS)</span>
-          <div class="toolbar">
-            <button class="btn btn-primary" type="button" onclick="exportSessionCsv()">⬇ Xuất Excel phiên đo (.csv)</button>
-            <button class="btn btn-outline" type="button" onclick="copyLastJson()">📋 Copy JSON cuối</button>
-            <button class="btn btn-outline" type="button" onclick="clearConsole()">Xóa Console</button>
-          </div>
-        </div>
-        <div id="consoleBox" class="console-box"></div>
-      </section>
-    </main>
-  </div>
-
-  <script src="app.js"></script>
+  <!-- ================= 4. VÙNG TOAST THÔNG BÁO (NON-BLOCKING) ================= -->
+  <div id="toastRegion" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>
